@@ -47,22 +47,24 @@
     <button class="tab active" data-tab="material">Material</button>
     <button class="tab" data-tab="history">Movimientos</button>
     <button class="tab hidden" id="notificationsTab" data-tab="notifications">Notificaciones</button>
+    <button class="tab" data-tab="requests">Solicitudes</button>
     <button class="tab hidden" id="inventoryTab" data-tab="inventory">Existencias / Excel</button>
     <button class="tab hidden" id="workersTab" data-tab="workers">Trabajadores</button>
   </div>
 
   <section id="materialView"><div class="layout">
     <div class="panel"><h2>¿Qué material quieres?</h2><div class="categories" id="categories"></div></div>
-    <div class="panel"><h2>Tu retirada</h2><div class="muted">Añade todos los materiales que vas a retirar. Después podrás revisar el resumen.</div>
-    <form id="addForm"><label>Producto</label><select id="productSelect" required></select>
-    <div class="row"><div><label>Cantidad</label><input id="quantity" type="number" min="0.001" step="any" placeholder="Ej. 3" required></div><div><label>Unidad</label><input id="unit" readonly></div></div>
-    <div class="row hidden" id="typeRow"><div><label>Tipo de movimiento</label><select id="movementType"><option value="salida">Salida</option><option value="entrada">Entrada</option></select></div></div>
-    <label>Persona</label><input id="person" placeholder="Nombre del trabajador" required>
-    <label>Nota (opcional)</label><input id="note" placeholder="Referencia o comentario">
-    <button type="submit" style="margin-top:14px">Añadir al resumen</button></form>
-    <div style="margin-top:18px"><h2>Material seleccionado</h2><div id="cart"></div><button id="reviewBtn" style="width:100%;margin-top:12px" disabled>Revisar y enviar</button></div>
-    <div class="notice">Los movimientos se guardan en la nube y quedan registrados en el historial agrupado por fecha. Se sincronizan en tiempo real con el resto de dispositivos.</div>
-    </div></div></section>
+    <div class="panel">
+      <h2>Tu retirada</h2>
+      <div class="muted" id="cartEmpty">No has seleccionado ningún material.</div>
+      <div id="cartList" class="hidden"></div>
+      <div id="cartFooter" class="hidden">
+        <label>Nota (opcional)</label>
+        <input id="note" placeholder="Referencia o comentario">
+        <button id="reviewBtn" style="width:100%;margin-top:12px">Confirmar y enviar</button>
+      </div>
+    </div>
+  </div></section>
 
   <div class="stats">
     <div class="stat"><b id="statProducts">0</b><span>Productos</span></div>
@@ -93,6 +95,13 @@
       <div class="toolbar"><button id="markSeenBtn" class="secondary">Marcar todo como leído</button></div>
     </div>
     <div id="notificationList"></div>
+  </section>
+
+  <section id="requestsView" class="panel hidden">
+    <div class="top">
+      <div><h2>Solicitudes de material</h2><div class="muted" id="requestsSubtitle"></div></div>
+    </div>
+    <div id="requestsList"></div>
   </section>
 
   <section id="workersView" class="panel hidden">

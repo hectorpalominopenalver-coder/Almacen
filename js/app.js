@@ -30,6 +30,7 @@ let products = [];
 let movements = [];
 let workers = [];
 let cart = [];
+let requests = [];
 let openCat = "";
 let currentTab = "material";
 let excelStock = loadLS("almacen_excel_stock", null);
@@ -154,8 +155,6 @@ async function enterApp(s) {
   $("authView").classList.add("hidden");
   $("appView").classList.remove("hidden");
   $("userPill").textContent = `${profile.full_name || s.user.email} · ${admin ? "Encargado" : "Trabajador"}`;
-  $("addForm").reset();
-  $("person").value = profile.full_name || "";
 
   await refreshData();
   ensureSeed();
@@ -166,14 +165,17 @@ async function enterApp(s) {
 
 async function refreshData() {
   try {
-    const [pr, mv] = await Promise.all([
+    const [pr, mv, rq] = await Promise.all([
       sb.from("products").select("*").order("category").order("name"),
-      sb.from("movements").select("*").order("created_at", { ascending: false }).limit(500)
+      sb.from("movements").select("*").order("created_at", { ascending: false }).limit(500),
+      sb.from("requests").select("*").order("created_at", { ascending: false }).limit(200)
     ]);
     if (pr.error) throw pr.error;
     if (mv.error) throw mv.error;
+    if (rq.error) throw rq.error;
     products = pr.data || [];
     movements = mv.data || [];
+    requests = rq.data || [];
     saveLS("almacen_products_cache", products);
     saveLS("almacen_movements_cache", movements);
     if (admin) await loadWorkers();
@@ -231,6 +233,20 @@ function startRealtime() {
       products = products.filter(p => p.id !== row.id);
       render();
     })
+    .on("postgres_changes", { event: "INSERT", schema: "public", table: "requests" }, ({ new: row }) => {
+      if (!requests.some(r => r.id === row.id)) {
+        requests.unshift(row);
+        if (admin) {
+          showToast(`Nueva solicitud: ${row.product_name} (${row.quantity} ${row.unit})`, "info", 6000);
+          render();
+        }
+      }
+    })
+    .on("postgres_changes", { event: "UPDATE", schema: "public", table: "requests" }, ({ new: row }) => {
+      const i = requests.findIndex(r => r.id === row.id);
+      if (i >= 0) requests[i] = { ...requests[i], ...row };
+      if (currentTab === "requests") renderRequests();
+    })
     .subscribe();
 }
 
@@ -254,34 +270,45 @@ function render() {
   $("notificationsTab").classList.toggle("hidden", !admin);
   $("inventoryTab").classList.toggle("hidden", !admin);
   $("workersTab").classList.toggle("hidden", !admin);
-  $("typeRow").classList.toggle("hidden", !admin);
   if (admin) renderNotifications();
   $("subtitle").textContent = admin
     ? "Panel del encargado: registra movimientos, consulta el historial y controla el Excel."
     : "Selecciona material y prepara tu retirada. Solo se muestran las existencias de equipos.";
 
+  /* Solicitudes subtitle */
+  $("requestsSubtitle").textContent = admin
+    ? "Solicitudes pendientes de los trabajadores. Puedes marcarlas como completadas al reponer stock."
+    : "Solicita material que no tiene stock. El encargado recibirá una notificación.";
+
   /* Categorías */
   $("categories").innerHTML = CATS.map(c => {
     const arr = products.filter(p => p.category === c);
     const opened = openCat === c;
-    return `<div class="category-menu ${opened ? "open" : ""}"><button class="category-toggle" data-cat="${esc(c)}"><strong>${esc(c)}</strong><span>${arr.length} productos　${opened ? "▴" : "▾"}</span></button>${opened ? `<div class="category-items">${arr.map(p => `<div class="product"><div><strong>${esc(p.name)}</strong><small>${admin || c === "Equipos" ? `${fmt(p.stock)} ${esc(p.unit)} disponibles` : "Seleccionar material"}</small></div><button class="secondary" data-select="${esc(p.id)}">Elegir</button></div>`).join("") || '<div class="empty">Sin productos en esta categoría.</div>'}</div>` : ""}</div>`;
+    return `<div class="category-menu ${opened ? "open" : ""}"><button class="category-toggle" data-cat="${esc(c)}"><strong>${esc(c)}</strong><span>${arr.length} productos　${opened ? "▴" : "▾"}</span></button>${opened ? `<div class="category-items">${arr.map(p => `
+      <div class="product-card">
+        <div class="product-info">
+          <strong>${esc(p.name)}</strong>
+          <small>${admin || c === "Equipos" ? `${fmt(p.stock)} ${esc(p.unit)} disponibles` : "Seleccionar material"}</small>
+        </div>
+        ${(admin || c === "Equipos") ? (p.stock > 0 ? `
+        <div class="qty-control" data-id="${esc(p.id)}">
+          <button class="qty-btn minus" ${p.stock <= 0 ? "disabled" : ""}>−</button>
+          <span class="qty-value">${cart.find(x => x.id === p.id)?.quantity || 0}</span>
+          <button class="qty-btn plus" ${p.stock <= 0 ? "disabled" : ""}>+</button>
+        </div>
+        ` : `
+        <button class="request-btn" data-id="${esc(p.id)}" data-name="${esc(p.name)}" data-unit="${esc(p.unit)}">Solicitar</button>
+        `)} : ""}
+      </div>
+    `).join("") || '<div class="empty">Sin productos en esta categoría.</div>'}</div>` : ""}</div>`;
   }).join("");
   document.querySelectorAll("[data-cat]").forEach(b => b.onclick = () => { openCat = openCat === b.dataset.cat ? "" : b.dataset.cat; render(); });
-  document.querySelectorAll("[data-select]").forEach(b => b.onclick = () => { $("productSelect").value = b.dataset.select; updateUnit(); $("quantity").focus(); });
+  document.querySelectorAll(".qty-btn").forEach(b => b.onclick = () => changeQty(b.dataset.id, b.classList.contains("plus") ? 1 : -1));
+  document.querySelectorAll(".request-btn").forEach(b => b.onclick = () => createRequest(b.dataset.id, b.dataset.name, b.dataset.unit));
 
-  /* Selector de producto */
-  const prev = $("productSelect").value;
-  $("productSelect").innerHTML = '<option value="">Selecciona un producto</option>' + products.map(p =>
-    `<option value="${esc(p.id)}">${esc(p.name)} (${esc(p.category)})${admin || p.category === "Equipos" ? ` · ${fmt(p.stock)} ${esc(p.unit)}` : ""}</option>`).join("");
-  if (products.some(p => p.id === prev)) $("productSelect").value = prev;
-  updateUnit();
-
-  /* Carrito */
-  $("cart").innerHTML = cart.length
-    ? cart.map((x, i) => `<div class="summaryline"><span>${esc(x.name)} <small>(${x.type === "salida" ? "Salida" : "Entrada"})</small></span><strong>${fmt(x.quantity)} ${esc(x.unit)}</strong><button class="danger" data-remove="${i}">Quitar</button></div>`).join("")
-    : '<div class="empty">Todavía no has añadido material.</div>';
-  document.querySelectorAll("[data-remove]").forEach(b => b.onclick = () => { cart.splice(Number(b.dataset.remove), 1); render(); });
-  $("reviewBtn").disabled = !cart.length;
+  /* Carrito lateral */
+  renderCart();
+}
 
   /* Historial agrupado por día */
   const groups = new Map();
@@ -307,35 +334,202 @@ function render() {
     ? workers.map(w => `<tr><td><strong>${esc(w.full_name)}</strong></td><td>${esc(w.email)}</td><td><span class="pill ${w.role === "encargado" ? "blue" : ""}">${w.role === "encargado" ? "Encargado" : "Trabajador"}</span></td><td>${w.created_at ? new Date(w.created_at).toLocaleDateString("es-ES") : "—"}</td><td>${w.id === session?.user?.id ? '<span class="muted">Tú</span>' : `<button class="danger" data-deluser="${esc(w.id)}" data-username="${esc(w.full_name)}">Eliminar</button>`}</td></tr>`).join("")
     : '<tr><td colspan="5">No se han podido cargar los trabajadores.</td></tr>';
   document.querySelectorAll("[data-deluser]").forEach(b => b.onclick = () => deleteWorker(b.dataset.deluser, b.dataset.username));
+
+  /* Solicitudes */
+  renderRequests();
 }
 
-function updateUnit() {
-  const p = products.find(x => x.id === $("productSelect").value);
-  $("unit").value = p?.unit || "";
+function changeQty(productId, delta) {
+  const product = products.find(p => p.id === productId);
+  if (!product) return;
+  const existing = cart.find(x => x.id === productId);
+  const currentQty = existing?.quantity || 0;
+  const newQty = currentQty + delta;
+  if (newQty <= 0) {
+    if (existing) cart = cart.filter(x => x.id !== productId);
+  } else if (newQty > product.stock) {
+    showToast(`No hay existencias suficientes (disponibles: ${fmt(product.stock)} ${product.unit})`, "error");
+    return;
+  } else {
+    if (existing) existing.quantity = newQty;
+    else cart.push({ id: productId, name: product.name, quantity: newQty, unit: product.unit, type: "salida", person: profile?.full_name || "", note: "" });
+  }
+  renderCart();
+}
+
+function renderCart() {
+  const cartList = $("cartList");
+  const cartEmpty = $("cartEmpty");
+  const cartFooter = $("cartFooter");
+  if (!cart.length) {
+    cartEmpty.classList.remove("hidden");
+    cartList.classList.add("hidden");
+    cartFooter.classList.add("hidden");
+    return;
+  }
+  cartEmpty.classList.add("hidden");
+  cartList.classList.remove("hidden");
+  cartFooter.classList.remove("hidden");
+  cartList.innerHTML = cart.map((x, i) => `
+    <div class="cart-item">
+      <div class="cart-item-info">
+        <strong>${esc(x.name)}</strong>
+        <small>${fmt(x.quantity)} ${esc(x.unit)}</small>
+      </div>
+      <div class="cart-item-qty">
+        <button class="qty-btn minus" data-idx="${i}">−</button>
+        <span>${fmt(x.quantity)}</span>
+        <button class="qty-btn plus" data-idx="${i}">+</button>
+      </div>
+    </div>
+  `).join("");
+  cartList.querySelectorAll(".qty-btn").forEach(b => b.onclick = () => {
+    const idx = Number(b.dataset.idx);
+    const item = cart[idx];
+    const product = products.find(p => p.id === item.id);
+    if (!product) return;
+    if (b.classList.contains("plus")) {
+      if (item.quantity >= product.stock) return showToast("No hay más existencias", "error");
+      item.quantity++;
+    } else {
+      item.quantity--;
+      if (item.quantity <= 0) cart.splice(idx, 1);
+    }
+    renderCart();
+  });
+}
+
+$("reviewBtn").onclick = async () => {
+  if (!cart.length) return;
+  const person = profile?.full_name || "";
+  const note = $("note").value.trim();
+  $("reviewBtn").disabled = true;
+  try {
+    const sentLines = cart.map(x => `<div class="summaryline"><span>${esc(x.name)}</span><strong>${fmt(x.quantity)} ${esc(x.unit)}</strong></div>`).join("");
+    for (const x of cart) {
+      const { data, error } = await sb.rpc("register_movement", {
+        p_product_id: x.id,
+        p_quantity: x.quantity,
+        p_type: "salida",
+        p_person: person,
+        p_note: note
+      });
+      if (error) throw new Error(error.message);
+      if (data && !movements.some(m => m.id === data.id)) movements.unshift(data);
+      const p = products.find(p => p.id === x.id);
+      if (p) p.stock = Number((p.stock - x.quantity).toFixed(4));
+    }
+    cart = [];
+    $("note").value = "";
+    render();
+    $("confirmLines").innerHTML = sentLines;
+    $("confirmDialog").showModal();
+  } catch (e) {
+    showToast("No se pudo enviar: " + e.message, "error");
+  } finally {
+    $("reviewBtn").disabled = false;
+  }
+};
+
+function renderRequests() {
+  const list = $("requestsList");
+  if (!list) return;
+  const userRequests = requests.filter(r => r.user_id === session?.user?.id);
+  const allRequests = admin ? requests : userRequests;
+  const pendingRequests = allRequests.filter(r => r.status === "pendiente");
+  const completedRequests = allRequests.filter(r => r.status === "completada");
+  
+  let html = "";
+  if (admin) {
+    if (pendingRequests.length) {
+      html += `<h3 style="margin:16px 0 8px;color:#1e3a8a">Pendientes (${pendingRequests.length})</h3>`;
+      html += pendingRequests.map(r => `
+        <div class="request-item pending">
+          <div class="request-info">
+            <strong>${esc(r.product_name)}</strong>
+            <small>${esc(r.user_name)} · ${fmt(r.quantity)} ${esc(r.unit)} · ${new Date(r.created_at).toLocaleString("es-ES")}</small>
+            ${r.note ? `<div class="request-note">${esc(r.note)}</div>` : ""}
+          </div>
+          <button class="complete-btn" data-id="${r.id}">Marcar completada</button>
+        </div>
+      `).join("");
+    }
+    if (completedRequests.length) {
+      html += `<h3 style="margin:16px 0 8px;color:#166534">Completadas (${completedRequests.length})</h3>`;
+      html += completedRequests.map(r => `
+        <div class="request-item completed">
+          <div class="request-info">
+            <strong>${esc(r.product_name)}</strong>
+            <small>${esc(r.user_name)} · ${fmt(r.quantity)} ${esc(r.unit)} · ${new Date(r.created_at).toLocaleString("es-ES")}</small>
+          </div>
+          <span class="pill green">Completada</span>
+        </div>
+      `).join("");
+    }
+  } else {
+    if (allRequests.length) {
+      html = allRequests.map(r => `
+        <div class="request-item ${r.status}">
+          <div class="request-info">
+            <strong>${esc(r.product_name)}</strong>
+            <small>${fmt(r.quantity)} ${esc(r.unit)} · ${new Date(r.created_at).toLocaleString("es-ES")}</small>
+            <span class="pill ${r.status === "pendiente" ? "blue" : "green"}">${r.status === "pendiente" ? "Pendiente" : "Completada"}</span>
+          </div>
+        </div>
+      `).join("");
+    }
+  }
+  
+  if (!html) {
+    html = '<div class="empty">No hay solicitudes.</div>';
+  }
+  list.innerHTML = html;
+  
+  list.querySelectorAll(".complete-btn").forEach(b => b.onclick = async () => {
+    const reqId = b.dataset.id;
+    const req = requests.find(r => r.id === reqId);
+    if (!req) return;
+    try {
+      const { error } = await sb.from("requests").update({ status: "completada" }).eq("id", reqId);
+      if (error) throw error;
+      req.status = "completada";
+      showToast("Solicitud marcada como completada", "success");
+      renderRequests();
+    } catch (e) {
+      showToast("Error: " + e.message, "error");
+    }
+  });
+}
+
+async function createRequest(productId, productName, unit) {
+  const confirmed = await showConfirm(`¿Solicitar ${productName}? El encargado recibirá la notificación.`);
+  if (!confirmed) return;
+  try {
+    const { error } = await sb.from("requests").insert({
+      product_id: productId,
+      product_name: productName,
+      unit,
+      quantity: 1,
+      user_id: session.user.id,
+      user_name: profile.full_name,
+      status: "pendiente"
+    });
+    if (error) throw error;
+    showToast("Solicitud enviada al encargado", "success");
+  } catch (e) {
+    showToast("Error al enviar solicitud: " + e.message, "error");
+  }
 }
 
 function showTab(t) {
   currentTab = t;
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
-  ["material", "history", "inventory", "workers", "notifications"].forEach(x => $(x + "View").classList.toggle("hidden", x !== t));
+  ["material", "history", "inventory", "workers", "notifications", "requests"].forEach(x => $(x + "View").classList.toggle("hidden", x !== t));
   if (t === "notifications") markNotificationsSeen();
+  if (t === "requests") renderRequests();
 }
 
 /* ================= MOVIMIENTOS ================= */
-$("addForm").onsubmit = e => {
-  e.preventDefault();
-  const p = products.find(x => x.id === $("productSelect").value);
-  const qty = Number($("quantity").value);
-  const type = admin ? $("movementType").value : "salida";
-  const person = $("person").value.trim();
-  if (!p || !Number.isFinite(qty) || qty <= 0 || !person) return showToast("Comprueba el producto, la cantidad y el nombre.", "error");
-  const inCart = cart.filter(x => x.id === p.id && x.type === type).reduce((a, x) => a + x.quantity, 0);
-  if (type === "salida" && qty + inCart > p.stock) return showToast("No hay existencias suficientes para esa cantidad.", "error");
-  cart.push({ id: p.id, name: p.name, quantity: qty, unit: p.unit, type, person, note: $("note").value.trim() });
-  $("quantity").value = "";
-  $("note").value = "";
-  render();
-};
 
 $("reviewBtn").onclick = () => {
   if (!cart.length) return;
@@ -367,8 +561,6 @@ $("sendBtn").onclick = async () => {
     }
     cart = [];
     $("summaryDialog").close();
-    $("addForm").reset();
-    if (profile) $("person").value = profile.full_name || "";
     render();
     /* Popup de confirmación con el resumen de la retirada (sin avisos del navegador) */
     $("confirmPerson").textContent = "Persona: " + sentPerson + " · Movimiento guardado en el historial del almacén.";
@@ -588,8 +780,6 @@ $("logoutBtn").onclick = async () => {
   await sb.auth.signOut();
   session = null; profile = null; admin = false;
   products = []; movements = []; workers = []; cart = [];
-  $("addForm").reset();
-  $("person").value = "";
   showLogin();
 };
 

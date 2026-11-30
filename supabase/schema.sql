@@ -42,6 +42,23 @@ create table if not exists public.movements (
 create index if not exists movements_created_at_idx on public.movements (created_at desc);
 create index if not exists movements_synced_idx on public.movements (synced_excel);
 
+-- ---------- SOLICITUDES ----------
+create table if not exists public.requests (
+  id uuid primary key default gen_random_uuid(),
+  created_at timestamptz not null default now(),
+  product_id text references public.products(id) on delete set null,
+  product_name text not null,
+  unit text not null,
+  quantity numeric not null check (quantity > 0),
+  user_id uuid not null references auth.users(id) on delete cascade,
+  user_name text not null,
+  status text not null default 'pendiente' check (status in ('pendiente','completada')),
+  note text not null default ''
+);
+
+create index if not exists requests_created_at_idx on public.requests (created_at desc);
+create index if not exists requests_status_idx on public.requests (status);
+
 -- ---------- UTILIDADES / ROLES ----------
 create or replace function public.is_encargado()
 returns boolean
@@ -163,9 +180,23 @@ drop policy if exists "movements_update" on public.movements;
 create policy "movements_update" on public.movements for update
   to authenticated using (public.is_encargado()) with check (public.is_encargado());
 
+-- Requests (trabajadores crean sus solicitudes; encargado ve todas y actualiza estado)
+drop policy if exists "requests_select" on public.requests;
+create policy "requests_select" on public.requests for select
+  to authenticated using (user_id = auth.uid() or public.is_encargado());
+
+drop policy if exists "requests_insert" on public.requests;
+create policy "requests_insert" on public.requests for insert
+  to authenticated with check (user_id = auth.uid());
+
+drop policy if exists "requests_update" on public.requests;
+create policy "requests_update" on public.requests for update
+  to authenticated using (public.is_encargado() or user_id = auth.uid()) with check (public.is_encargado() or user_id = auth.uid());
+
 -- ---------- TIEMPO REAL ----------
 alter publication supabase_realtime add table public.movements;
 alter publication supabase_realtime add table public.products;
+alter publication supabase_realtime add table public.requests;
 
 -- ---------- CATÁLOGO INICIAL ----------
 insert into public.products (id, name, category, stock, unit, min) values
