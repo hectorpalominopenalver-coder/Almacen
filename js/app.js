@@ -45,7 +45,13 @@ let channel = null;
 /* ================= UTILIDADES ================= */
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString("es-ES", { maximumFractionDigits: 3 });
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({
+  "&": "&",
+  "<": "<",
+  ">": ">",
+  '"': '"',
+  "'": "'"
+}[c]));
 function loadLS(k, f) { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } }
 function saveLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* cuota llena */ } }
 function dayKey(iso) { const d = new Date(iso); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); }
@@ -147,11 +153,9 @@ function showLogin(err) {
 
 async function enterApp(s) {
   session = s;
-  // Ensure client has the session
   await sb.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
   const { data: p, error } = await sb.from("profiles").select("*").eq("id", s.user.id).single();
   if (error || !p) {
-    /* Sesión inválida (usuario eliminado o sin perfil): la cerramos para no bloquear el login */
     session = null;
     await sb.auth.signOut().catch(() => {});
     showLogin("No se ha podido cargar tu perfil. Contacta con el encargado.");
@@ -210,7 +214,6 @@ async function loadWorkers() {
   }
 }
 
-/* Si la base está vacía, se puebla con el catálogo inicial */
 async function ensureSeed() {
   if (products.length) return;
   try {
@@ -283,12 +286,10 @@ function render() {
     ? "Panel del encargado: registra movimientos, consulta el historial y controla el Excel."
     : "Selecciona material y prepara tu retirada. Solo se muestran las existencias de equipos.";
 
-  /* Solicitudes subtitle */
   $("requestsSubtitle").textContent = admin
     ? "Solicitudes pendientes de los trabajadores. Puedes marcarlas como completadas al reponer stock."
     : "Solicita material que no tiene stock. El encargado recibirá una notificación.";
 
-  /* Categorías */
   $("categories").innerHTML = CATS.map(c => {
     const arr = products.filter(p => p.category === c);
     const opened = openCat === c;
@@ -314,11 +315,11 @@ function render() {
   document.querySelectorAll(".qty-btn").forEach(b => b.onclick = () => changeQty(b.dataset.id, b.classList.contains("plus") ? 1 : -1));
   document.querySelectorAll(".request-btn").forEach(b => b.onclick = () => createRequest(b.dataset.id, b.dataset.name, b.dataset.unit));
 
-  /* Carrito lateral */
   renderCart();
 }
 
-  /* Historial agrupado por día */
+/* Historial agrupado por día */
+function renderHistory() {
   const groups = new Map();
   for (const m of movements) {
     const k = dayKey(m.created_at);
@@ -332,19 +333,20 @@ function render() {
         return `<tr><td colspan="6" style="padding:0;border:0"><div class="day-group"><div class="day-heading">Movimientos del ${label}</div><table><thead><tr><th>Hora</th><th>Persona</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Estado Excel</th></tr></thead><tbody>${items.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).map(m => `<tr><td>${new Date(m.created_at).toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</td><td>${esc(m.person)}</td><td>${esc(m.product_name)}</td><td>${m.type === "salida" ? "Salida" : "Entrada"}</td><td>${fmt(m.quantity)} ${esc(m.unit)}</td><td><span class="pill">${m.synced_excel ? "Actualizado" : "Pendiente"}</span></td></tr>`).join("")}</tbody></table></div></td></tr>`;
       }).join("")
     : '<tr><td colspan="6">Todavía no hay movimientos.</td></tr>';
+}
 
-  /* Inventario */
+/* Inventario */
+function renderInventory() {
   $("inventoryRows").innerHTML = products.map(p =>
     `<tr><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td><strong>${fmt(p.stock)}</strong></td><td>${fmt(excelStock?.[p.id] ?? p.stock)}</td><td>${esc(p.unit)}</td></tr>`).join("");
+}
 
-  /* Trabajadores */
+/* Trabajadores */
+function renderWorkers() {
   $("workerRows").innerHTML = workers.length
     ? workers.map(w => `<tr><td><strong>${esc(w.full_name)}</strong></td><td>${esc(w.email)}</td><td><span class="pill ${w.role === "encargado" ? "blue" : ""}">${w.role === "encargado" ? "Encargado" : "Trabajador"}</span></td><td>${w.created_at ? new Date(w.created_at).toLocaleDateString("es-ES") : "—"}</td><td>${w.id === session?.user?.id ? '<span class="muted">Tú</span>' : `<button class="danger" data-deluser="${esc(w.id)}" data-username="${esc(w.full_name)}">Eliminar</button>`}</td></tr>`).join("")
     : '<tr><td colspan="5">No se han podido cargar los trabajadores.</td></tr>';
   document.querySelectorAll("[data-deluser]").forEach(b => b.onclick = () => deleteWorker(b.dataset.deluser, b.dataset.username));
-
-  /* Solicitudes */
-  renderRequests();
 }
 
 function changeQty(productId, delta) {
@@ -535,52 +537,10 @@ function showTab(t) {
   ["material", "history", "inventory", "workers", "notifications", "requests"].forEach(x => $(x + "View").classList.toggle("hidden", x !== t));
   if (t === "notifications") markNotificationsSeen();
   if (t === "requests") renderRequests();
+  if (t === "history") renderHistory();
+  if (t === "inventory") renderInventory();
+  if (t === "workers") renderWorkers();
 }
-
-/* ================= MOVIMIENTOS ================= */
-
-$("reviewBtn").onclick = () => {
-  if (!cart.length) return;
-  const person = cart[0].person;
-  if (cart.some(x => x.person !== person)) return showToast("Usa el mismo nombre para todos los materiales de un mismo envío.", "error");
-  $("summaryPerson").textContent = "Persona: " + person;
-  $("summaryLines").innerHTML = cart.map(x => `<div class="summaryline"><span>${esc(x.name)} <small>(${x.type === "salida" ? "Salida" : "Entrada"})</small></span><strong>${fmt(x.quantity)} ${esc(x.unit)}</strong></div>`).join("");
-  $("summaryDialog").showModal();
-};
-$("cancelSummary").onclick = () => $("summaryDialog").close();
-
-$("sendBtn").onclick = async () => {
-  $("sendBtn").disabled = true;
-  try {
-    const sentPerson = cart[0].person;
-    const sentLines = cart.map(x => `<div class="summaryline"><span>${esc(x.name)} <small>(${x.type === "salida" ? "Salida" : "Entrada"})</small></span><strong>${fmt(x.quantity)} ${esc(x.unit)}</strong></div>`).join("");
-    for (const x of cart) {
-      const { data, error } = await sb.rpc("register_movement", {
-        p_product_id: x.id,
-        p_quantity: x.quantity,
-        p_type: x.type,
-        p_person: x.person,
-        p_note: x.note || ""
-      });
-      if (error) throw new Error(error.message);
-      if (data && !movements.some(m => m.id === data.id)) movements.unshift(data);
-      const p = products.find(p => p.id === x.id);
-      if (p) p.stock = Number((p.stock + (x.type === "entrada" ? x.quantity : -x.quantity)).toFixed(4));
-    }
-    cart = [];
-    $("summaryDialog").close();
-    render();
-    /* Popup de confirmación con el resumen de la retirada (sin avisos del navegador) */
-    $("confirmPerson").textContent = "Persona: " + sentPerson + " · Movimiento guardado en el historial del almacén.";
-    $("confirmLines").innerHTML = sentLines;
-    $("confirmDialog").showModal();
-  } catch (e) {
-    showToast("No se pudo enviar: " + e.message, "error");
-  } finally {
-    $("sendBtn").disabled = false;
-  }
-};
-$("closeConfirm").onclick = () => $("confirmDialog").close();
 
 /* ================= NOTIFICACIONES (página completa con scroll) ================= */
 function renderNotifications() {
@@ -622,8 +582,6 @@ $("markSeenBtn").onclick = markNotificationsSeen;
 $("bellBtn").onclick = () => { if (admin) showTab("notifications"); };
 
 /* ================= EXCEL ================= */
-/* Descarga un .xlsx con las unidades actuales de la web (hojas Inventario + Movimientos).
-   Al descargar, los movimientos incluidos en el archivo pasan a "Actualizado". */
 $("downloadExcelBtn").onclick = async () => {
   try {
     if (typeof XLSX === "undefined") throw new Error("No se ha podido cargar el lector de Excel. Comprueba que tienes conexión a Internet.");
