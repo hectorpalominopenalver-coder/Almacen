@@ -288,7 +288,7 @@ function render() {
   if (admin) renderNotifications();
   $("subtitle").textContent = admin
     ? "Panel del encargado: registra movimientos, consulta el historial y controla el Excel."
-    : "Selecciona material y prepara tu retirada. Solo se muestran las existencias de equipos.";
+    : "Selecciona material y prepara tu retirada. Verás el stock de todas las categorías.";
 
   $("requestsSubtitle").textContent = admin
     ? "Solicitudes pendientes de los trabajadores. Puedes marcarlas como completadas al reponer stock."
@@ -301,9 +301,9 @@ function render() {
       <div class="product-card">
         <div class="product-info">
           <strong>${esc(p.name)}</strong>
-          <small>${admin || c === "Equipos" ? `${fmt(p.stock)} ${esc(p.unit)} disponibles` : "Seleccionar material"}</small>
+          <small>${fmt(p.stock)} ${esc(p.unit)} disponibles</small>
         </div>
-        ${(admin || c === "Equipos") ? (p.stock > 0 ? `
+        ${p.stock > 0 ? `
         <div class="qty-control" data-id="${esc(p.id)}">
           <button class="qty-btn minus" ${p.stock <= 0 ? "disabled" : ""}>−</button>
           <span class="qty-value">${cart.find(x => x.id === p.id)?.quantity || 0}</span>
@@ -311,7 +311,7 @@ function render() {
         </div>
         ` : `
         <button class="request-btn" data-id="${esc(p.id)}" data-name="${esc(p.name)}" data-unit="${esc(p.unit)}">Solicitar</button>
-        `) : ""}
+        `}
       </div>
     `).join("") || '<div class="empty">Sin productos en esta categoría.</div>'}</div>` : ""}</div>`;
   }).join("");
