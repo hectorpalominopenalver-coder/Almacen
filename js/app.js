@@ -38,12 +38,90 @@ let channel = null;
 /* ================= UTILIDADES ================= */
 const $ = id => document.getElementById(id);
 const fmt = n => Number(n).toLocaleString("es-ES", { maximumFractionDigits: 3 });
-const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&", "<": "<", ">": ">", '"': """, "'": "'" }[c]));
 function loadLS(k, f) { try { return JSON.parse(localStorage.getItem(k)) ?? f; } catch { return f; } }
 function saveLS(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* cuota llena */ } }
 function dayKey(iso) { const d = new Date(iso); return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, "0"), String(d.getDate()).padStart(2, "0")].join("-"); }
 const pending = () => movements.filter(m => !m.synced_excel);
 const unread = () => movements.filter(m => !m.admin_seen).length;
+
+/* ================= TOAST / NOTIFICACIONES PERSONALIZADAS ================= */
+function showToast(message, type = "info", duration = 4000) {
+  const container = $("toastContainer") || (() => {
+    const div = document.createElement("div");
+    div.id = "toastContainer";
+    div.style.cssText = "position:fixed;top:80px;right:16px;z-index:9999;display:flex;flex-direction:column;gap:8px;max-width:360px;pointer-events:none";
+    document.body.appendChild(div);
+    return div;
+  })();
+  const toast = document.createElement("div");
+  toast.style.cssText = `
+    pointer-events:auto;
+    padding:14px 16px;
+    border-radius:12px;
+    font-size:14px;
+    font-weight:500;
+    box-shadow:0 10px 30px #1e293b33;
+    animation:slideIn .3s ease-out;
+    background:${type === "error" ? "#fef2f2" : type === "success" ? "#dcfce7" : "#dbeafe"};
+    color:${type === "error" ? "#b91c1c" : type === "success" ? "#166534" : "#1e3a8a"};
+    border:1px solid ${type === "error" ? "#fecaca" : type === "success" ? "#86efac" : "#93c5fd"};
+  `;
+  toast.textContent = message;
+  container.appendChild(toast);
+  setTimeout(() => {
+    toast.style.animation = "slideOut .3s ease-in forwards";
+    setTimeout(() => toast.remove(), 300);
+  }, duration);
+}
+
+// Inject keyframes for toast animation
+const style = document.createElement("style");
+style.textContent = `
+  @keyframes slideIn { from { opacity:0; transform:translateX(100%); } to { opacity:1; transform:translateX(0); } }
+  @keyframes slideOut { from { opacity:1; transform:translateX(0); } to { opacity:0; transform:translateX(100%); } }
+`;
+document.head.appendChild(style);
+
+function showConfirm(message) {
+  return new Promise(resolve => {
+    const overlay = document.createElement("div");
+    overlay.style.cssText = "position:fixed;inset:0;background:#1e293b88;backdrop-filter:blur(3px);z-index:10000;display:flex;align-items:center;justify-content:center;padding:16px";
+    const dialog = document.createElement("div");
+    dialog.style.cssText = `
+      background:#fff;border-radius:16px;padding:24px;max-width:400px;width:100%;
+      box-shadow:0 20px 50px #1e293b44;
+      animation:scaleIn .2s ease-out;
+    `;
+    dialog.innerHTML = `
+      <p style="margin:0 0 20px;font-size:15px;color:#1e293b;line-height:1.5">${message}</p>
+      <div style="display:flex;gap:12px;justify-content:flex-end">
+        <button id="confirmCancel" style="padding:10px 20px;border-radius:10px;border:1px solid #d1d5db;background:#fff;color:#374151;font-weight:600;cursor:pointer">Cancelar</button>
+        <button id="confirmOk" style="padding:10px 20px;border-radius:10px;border:0;background:#dc2626;color:#fff;font-weight:600;cursor:pointer">Eliminar</button>
+      </div>
+    `;
+    overlay.appendChild(dialog);
+    document.body.appendChild(overlay);
+    
+    const cleanup = (result) => {
+      overlay.style.animation = "fadeOut .2s ease-in forwards";
+      setTimeout(() => overlay.remove(), 200);
+      resolve(result);
+    };
+    
+    dialog.querySelector("#confirmOk").onclick = () => cleanup(true);
+    dialog.querySelector("#confirmCancel").onclick = () => cleanup(false);
+    overlay.onclick = (e) => { if (e.target === overlay) cleanup(false); };
+  });
+}
+
+// Add confirm dialog animation
+const confirmStyle = document.createElement("style");
+confirmStyle.textContent = `
+  @keyframes scaleIn { from { opacity:0; transform:scale(0.95); } to { opacity:1; transform:scale(1); } }
+  @keyframes fadeOut { from { opacity:1; } to { opacity:0; } }
+`;
+document.head.appendChild(confirmStyle);
 
 function showOffline(msg) {
   const b = $("offlineBanner");
@@ -250,9 +328,9 @@ $("addForm").onsubmit = e => {
   const qty = Number($("quantity").value);
   const type = admin ? $("movementType").value : "salida";
   const person = $("person").value.trim();
-  if (!p || !Number.isFinite(qty) || qty <= 0 || !person) return alert("Comprueba el producto, la cantidad y el nombre.");
+  if (!p || !Number.isFinite(qty) || qty <= 0 || !person) return showToast("Comprueba el producto, la cantidad y el nombre.", "error");
   const inCart = cart.filter(x => x.id === p.id && x.type === type).reduce((a, x) => a + x.quantity, 0);
-  if (type === "salida" && qty + inCart > p.stock) return alert("No hay existencias suficientes para esa cantidad.");
+  if (type === "salida" && qty + inCart > p.stock) return showToast("No hay existencias suficientes para esa cantidad.", "error");
   cart.push({ id: p.id, name: p.name, quantity: qty, unit: p.unit, type, person, note: $("note").value.trim() });
   $("quantity").value = "";
   $("note").value = "";
@@ -262,7 +340,7 @@ $("addForm").onsubmit = e => {
 $("reviewBtn").onclick = () => {
   if (!cart.length) return;
   const person = cart[0].person;
-  if (cart.some(x => x.person !== person)) return alert("Usa el mismo nombre para todos los materiales de un mismo envío.");
+  if (cart.some(x => x.person !== person)) return showToast("Usa el mismo nombre para todos los materiales de un mismo envío.", "error");
   $("summaryPerson").textContent = "Persona: " + person;
   $("summaryLines").innerHTML = cart.map(x => `<div class="summaryline"><span>${esc(x.name)} <small>(${x.type === "salida" ? "Salida" : "Entrada"})</small></span><strong>${fmt(x.quantity)} ${esc(x.unit)}</strong></div>`).join("");
   $("summaryDialog").showModal();
@@ -297,7 +375,7 @@ $("sendBtn").onclick = async () => {
     $("confirmLines").innerHTML = sentLines;
     $("confirmDialog").showModal();
   } catch (e) {
-    alert("No se pudo enviar: " + e.message);
+    showToast("No se pudo enviar: " + e.message, "error");
   } finally {
     $("sendBtn").disabled = false;
   }
@@ -379,7 +457,7 @@ $("downloadExcelBtn").onclick = async () => {
     saveLS("almacen_excel_stock", excelStock);
     render();
   } catch (e) {
-    alert("No se pudo descargar el inventario: " + e.message);
+    showToast("No se pudo descargar el inventario: " + e.message, "error");
   }
 };
 
@@ -391,9 +469,12 @@ $("fileInput").onchange = async e => {
   if (!f) return;
   try {
     if (typeof XLSX === "undefined") throw new Error("No se ha podido cargar el lector de Excel. Comprueba que tienes conexión a Internet.");
-    if (pending().length && !confirm(`Hay ${pending().length} movimientos pendientes de exportar. Si el archivo no los incluye, subirlo sobrescribirá las existencias. ¿Quieres subirlo igualmente?`)) {
-      e.target.value = "";
-      return;
+    if (pending().length) {
+      const confirmed = await showConfirm(`Hay ${pending().length} movimientos pendientes de exportar. Si el archivo no los incluye, subirlo sobrescribirá las existencias. ¿Quieres subirlo igualmente?`);
+      if (!confirmed) {
+        e.target.value = "";
+        return;
+      }
     }
     const data = await f.arrayBuffer();
     const wb = XLSX.read(data, { type: "array" });
@@ -448,9 +529,9 @@ $("fileInput").onchange = async e => {
 
     saveLS("almacen_excel_stock", excelStock);
     render();
-    alert(`Excel subido correctamente desde «${f.name}» (hoja «${sheetName}»).\n\nProductos actualizados: ${updated}${created ? `\nProductos nuevos creados: ${created}` : ""}`);
+    showToast(`Excel subido correctamente desde «${f.name}» (hoja «${sheetName}»)\n\nProductos actualizados: ${updated}${created ? `\nProductos nuevos creados: ${created}` : ""}`, "success", 8000);
   } catch (err) {
-    alert(err.message || "No se pudo leer el archivo Excel.");
+    showToast(err.message || "No se pudo leer el archivo Excel.", "error");
   }
   e.target.value = "";
 };
@@ -481,22 +562,23 @@ $("workerForm").onsubmit = async e => {
     e.target.reset();
     await loadWorkers();
     render();
-    alert("Cuenta creada correctamente.");
+    showToast("Cuenta creada correctamente.", "success");
   } catch (err) {
-    alert(err.message);
+    showToast(err.message, "error");
   } finally {
     btn.disabled = false;
   }
 };
 
 async function deleteWorker(id, name) {
-  if (!confirm(`¿Eliminar la cuenta de ${name}? Dejará de poder entrar al almacén.`)) return;
+  const confirmed = await showConfirm(`¿Eliminar la cuenta de ${name}? Dejará de poder entrar al almacén.`);
+  if (!confirmed) return;
   try {
     await callWorkers("DELETE", null, `?id=${encodeURIComponent(id)}`);
     await loadWorkers();
     render();
   } catch (err) {
-    alert(err.message);
+    showToast(err.message, "error");
   }
 }
 
