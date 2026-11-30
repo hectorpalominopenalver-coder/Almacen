@@ -73,7 +73,8 @@ async function enterApp(s) {
   $("authView").classList.add("hidden");
   $("appView").classList.remove("hidden");
   $("userPill").textContent = `${profile.full_name || s.user.email} · ${admin ? "Encargado" : "Trabajador"}`;
-  if (!$("person").value) $("person").value = profile.full_name || "";
+  $("addForm").reset();
+  $("person").value = profile.full_name || "";
 
   await refreshData();
   ensureSeed();
@@ -499,6 +500,8 @@ $("logoutBtn").onclick = async () => {
   await sb.auth.signOut();
   session = null; profile = null; admin = false;
   products = []; movements = []; workers = []; cart = [];
+  $("addForm").reset();
+  $("person").value = "";
   showLogin();
 };
 

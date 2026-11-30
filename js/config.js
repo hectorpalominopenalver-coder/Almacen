@@ -1,10 +1,8 @@
 // ============================================================
-//  CONFIGURACIÓN DE SUPABASE  (único archivo que debes editar)
-//  1. Crea el proyecto en https://supabase.com
-//  2. En "Project Settings → API" copia la "Project URL" y la
-//     "anon public" key y pégalas abajo.
+//  CONFIGURACIÓN DE SUPABASE  (proyecto "almacen")
+//  URL y clave publicable copiadas desde el panel de Supabase.
 // ============================================================
 window.SUPABASE_CONFIG = {
-  url: "https://TU-PROYECTO.supabase.co",
-  anonKey: "TU-CLAVE-ANON-PUBLICA"
+  url: "https://uxydyqajqfjptizbndpx.supabase.co",
+  anonKey: "sb_publishable_RvagzBKKXJBKGo3qN_eUEw_RQz4H9KU"
 };
