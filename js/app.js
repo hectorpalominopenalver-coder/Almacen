@@ -25,7 +25,11 @@ const SEED = [
   { id: "tra-trapper-max", name: "Trapper Max", category: "Trampas", stock: 15, unit: "unidades", min: 0 },
   { id: "tra-monitoreo", name: "Trampas Monitoreo", category: "Trampas", stock: 15, unit: "unidades", min: 0 },
   { id: "tra-mosqueros-con", name: "Mosqueros con atrayente", category: "Trampas", stock: 15, unit: "unidades", min: 0 },
-  { id: "tra-mosqueros-sin", name: "Mosqueros sin atrayente", category: "Trampas", stock: 15, unit: "unidades", min: 0 }
+  { id: "tra-mosqueros-sin", name: "Mosqueros sin atrayente", category: "Trampas", stock: 15, unit: "unidades", min: 0 },
+  { id: "eq-detector-gases", name: "Detector de gases", category: "Equipos", stock: 5, unit: "unidades", min: 1 },
+  { id: "eq-traje-proteccion", name: "Traje de protección", category: "Equipos", stock: 3, unit: "unidades", min: 1 },
+  { id: "eq-botas-seguridad", name: "Botas de seguridad", category: "Equipos", stock: 10, unit: "pares", min: 2 },
+  { id: "eq-guantes-nitrilo", name: "Guantes de nitrilo", category: "Equipos", stock: 50, unit: "cajas", min: 5 }
 ];
 
 /* ================= ESTADO ================= */

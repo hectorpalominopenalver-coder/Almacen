@@ -211,5 +211,9 @@ insert into public.products (id, name, category, stock, unit, min) values
   ('tra-trapper-max','Trapper Max','Trampas',15,'unidades',0),
   ('tra-monitoreo','Trampas Monitoreo','Trampas',15,'unidades',0),
   ('tra-mosqueros-con','Mosqueros con atrayente','Trampas',15,'unidades',0),
-  ('tra-mosqueros-sin','Mosqueros sin atrayente','Trampas',15,'unidades',0)
+  ('tra-mosqueros-sin','Mosqueros sin atrayente','Trampas',15,'unidades',0),
+  ('eq-detector-gases','Detector de gases','Equipos',5,'unidades',1),
+  ('eq-traje-proteccion','Traje de protección','Equipos',3,'unidades',1),
+  ('eq-botas-seguridad','Botas de seguridad','Equipos',10,'pares',2),
+  ('eq-guantes-nitrilo','Guantes de nitrilo','Equipos',50,'cajas',5)
 on conflict (id) do nothing;
