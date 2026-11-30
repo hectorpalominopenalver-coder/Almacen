@@ -368,6 +368,11 @@ function changeQty(productId, delta) {
     if (existing) existing.quantity = newQty;
     else cart.push({ id: productId, name: product.name, quantity: newQty, unit: product.unit, type: "salida", person: profile?.full_name || "", note: "" });
   }
+  // Update qty-value in category view
+  document.querySelectorAll(`.qty-btn[data-id="${productId}"]`).forEach(btn => {
+    const valueSpan = btn.parentElement?.querySelector(".qty-value");
+    if (valueSpan) valueSpan.textContent = cart.find(x => x.id === productId)?.quantity || 0;
+  });
   renderCart();
 }
 
