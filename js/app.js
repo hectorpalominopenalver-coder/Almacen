@@ -307,7 +307,7 @@ function render() {
         </div>
         ` : `
         <button class="request-btn" data-id="${esc(p.id)}" data-name="${esc(p.name)}" data-unit="${esc(p.unit)}">Solicitar</button>
-        `)} : ""}
+        `) : ""}
       </div>
     `).join("") || '<div class="empty">Sin productos en esta categoría.</div>'}</div>` : ""}</div>`;
   }).join("");
