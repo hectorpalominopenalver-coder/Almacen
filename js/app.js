@@ -3,7 +3,13 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 /* ================= CONFIG ================= */
 const cfg = window.SUPABASE_CONFIG || {};
 const configured = Boolean(cfg.url && cfg.anonKey && !String(cfg.url).includes("TU-PROYECTO"));
-const sb = configured ? createClient(cfg.url, cfg.anonKey) : null;
+const sb = configured ? createClient(cfg.url, cfg.anonKey, {
+  auth: {
+    persistSession: true,
+    autoRefreshToken: true,
+    detectSessionInUrl: false
+  }
+}) : null;
 
 /* ================= CATÁLOGO INICIAL ================= */
 const CATS = ["Venenos", "Insecticidas", "Productos químicos", "Trampas", "Tubos para insectocaptores", "Equipos"];
@@ -141,6 +147,8 @@ function showLogin(err) {
 
 async function enterApp(s) {
   session = s;
+  // Ensure client has the session
+  await sb.auth.setSession({ access_token: s.access_token, refresh_token: s.refresh_token });
   const { data: p, error } = await sb.from("profiles").select("*").eq("id", s.user.id).single();
   if (error || !p) {
     /* Sesión inválida (usuario eliminado o sin perfil): la cerramos para no bloquear el login */
