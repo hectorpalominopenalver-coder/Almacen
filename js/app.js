@@ -450,6 +450,9 @@ $("reviewBtn").onclick = async () => {
   }
 };
 
+$("cancelSummary").onclick = () => $("summaryDialog").close();
+$("sendBtn").onclick = () => $("summaryDialog").close();
+
 function renderRequests() {
   const list = $("requestsList");
   if (!list) return;
@@ -774,6 +777,8 @@ document.querySelectorAll(".tab").forEach(b => b.onclick = () => {
   if ((b.dataset.tab === "inventory" || b.dataset.tab === "workers") && !admin) return;
   showTab(b.dataset.tab);
 });
+
+$("closeConfirm").onclick = () => $("confirmDialog").close();
 
 /* ================= INICIO ================= */
 (async function init() {
