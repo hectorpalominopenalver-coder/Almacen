@@ -304,10 +304,10 @@ function render() {
           <small>${fmt(p.stock)} ${esc(p.unit)} disponibles</small>
         </div>
         ${p.stock > 0 ? `
-        <div class="qty-control" data-id="${esc(p.id)}">
-          <button class="qty-btn minus" ${p.stock <= 0 ? "disabled" : ""}>−</button>
+        <div class="qty-control">
+          <button class="qty-btn minus" data-id="${esc(p.id)}" ${p.stock <= 0 ? "disabled" : ""}>−</button>
           <span class="qty-value">${cart.find(x => x.id === p.id)?.quantity || 0}</span>
-          <button class="qty-btn plus" ${p.stock <= 0 ? "disabled" : ""}>+</button>
+          <button class="qty-btn plus" data-id="${esc(p.id)}" ${p.stock <= 0 ? "disabled" : ""}>+</button>
         </div>
         ` : `
         <button class="request-btn" data-id="${esc(p.id)}" data-name="${esc(p.name)}" data-unit="${esc(p.unit)}">Solicitar</button>
