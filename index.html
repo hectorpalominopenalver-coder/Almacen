@@ -2,8 +2,10 @@
 <html lang="es">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#355f43"><title>Almacén · Control de material</title>
+<meta name="theme-color" content="#1e40af"><title>Almacén · Control de material</title>
 <link rel="stylesheet" href="styles.css">
+<link rel="icon" type="image/jpeg" href="WhatsApp Image 2026-11-30 at 20.27.09.jpeg">
+<link rel="apple-touch-icon" href="WhatsApp Image 2026-11-30 at 20.27.09.jpeg">
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
 <script src="js/config.js"></script>
 </head>
@@ -12,7 +14,7 @@
 <!-- ===================== LOGIN ===================== -->
 <div id="authView" class="auth-wrap">
   <div class="auth-card">
-    <div class="brand">ALMACÉN <small>CONTROL DE MATERIAL</small></div>
+    <div class="brand"><img src="WhatsApp Image 2026-11-30 at 20.27.09.jpeg" alt="Almacén" class="logo-img"> ALMACÉN <small>CONTROL DE MATERIAL</small></div>
     <h1>Iniciar sesión</h1>
     <div class="muted">Accede con tu cuenta de trabajador.</div>
     <form id="loginForm">
@@ -31,7 +33,7 @@
 <!-- ===================== APP ===================== -->
 <div id="appView" class="hidden">
 <header>
-  <div class="brand">ALMACÉN <small>CONTROL DE MATERIAL · VERSIÓN FINAL</small></div>
+  <div class="brand"><img src="WhatsApp Image 2026-11-30 at 20.27.09.jpeg" alt="Almacén" class="logo-img"> ALMACÉN <small>CONTROL DE MATERIAL · VERSIÓN FINAL</small></div>
   <div class="toolbar">
     <button id="bellBtn" class="secondary bell hidden" title="Notificaciones" aria-label="Notificaciones">🔔<span id="bellCount" class="count hidden">0</span></button>
     <span class="user-pill" id="userPill"></span>
@@ -40,11 +42,11 @@
 </header>
 <main>
   <div id="offlineBanner" class="hidden"></div>
-  <div class="top"><div><h1>Control de almacén</h1><div class="muted" id="subtitle">Selecciona material y prepara tu retirada.</div></div>
-  <div class="toolbar"><button class="secondary hidden" id="excelBtn">Consultar / actualizar Excel</button></div></div>
+  <div class="top"><div><h1>Control de almacén</h1><div class="muted" id="subtitle">Selecciona material y prepara tu retirada.</div></div></div>
   <div class="tabs">
     <button class="tab active" data-tab="material">Material</button>
     <button class="tab" data-tab="history">Movimientos</button>
+    <button class="tab hidden" id="notificationsTab" data-tab="notifications">Notificaciones</button>
     <button class="tab hidden" id="inventoryTab" data-tab="inventory">Existencias / Excel</button>
     <button class="tab hidden" id="workersTab" data-tab="workers">Trabajadores</button>
   </div>
@@ -71,7 +73,27 @@
 
   <section id="historyView" class="panel hidden"><h2>Historial de movimientos</h2><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Persona</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Estado Excel</th></tr></thead><tbody id="historyRows"></tbody></table></div></section>
 
-  <section id="inventoryView" class="panel hidden"><div class="top"><div><h2>Existencias del almacén</h2><div class="muted">Comparación entre existencias actuales y último Excel actualizado.</div></div><div class="toolbar"><button id="importBtn" class="secondary">Adjuntar Excel (.xlsx)</button><input id="fileInput" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden"></div></div><div class="tablewrap"><table><thead><tr><th>Producto</th><th>Categoría</th><th>Actual</th><th>En último Excel</th><th>Unidad</th></tr></thead><tbody id="inventoryRows"></tbody></table></div><div class="notice">Adjunta tu libro de Microsoft Excel de Windows (.xlsx). La aplicación conservará sus hojas y actualizará la hoja de inventario al confirmar los movimientos.</div></section>
+  <section id="inventoryView" class="panel hidden">
+    <div class="top">
+      <div><h2>Existencias del almacén</h2><div class="muted">Descarga las unidades actuales de la web, trabaja con el archivo en Excel y súbelo de nuevo para actualizar los datos.</div></div>
+      <div class="toolbar">
+        <button id="downloadExcelBtn">⬇ Descargar unidades actualizadas (.xlsx)</button>
+        <button id="importBtn" class="secondary">⬆ Subir Excel actualizado</button>
+        <input id="fileInput" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden">
+      </div>
+    </div>
+    <div class="notice blue"><strong>Cómo funciona:</strong> 1) Pulsa <em>Descargar</em> y obtendrás un Excel con las unidades que hay ahora mismo en la web (hoja <em>Inventario</em> + hoja <em>Movimientos</em>). 2) Edita el archivo en Excel (recuentos, correcciones, productos nuevos). 3) Pulsa <em>Subir Excel actualizado</em> y la web tomará los nuevos datos. Los productos nuevos que incluya el archivo se crearán automáticamente.</div>
+    <div class="tablewrap" style="margin-top:14px"><table><thead><tr><th>Producto</th><th>Categoría</th><th>Actual</th><th>En último Excel</th><th>Unidad</th></tr></thead><tbody id="inventoryRows"></tbody></table></div>
+    <div class="notice">La columna <em>En último Excel</em> muestra los valores del último archivo descargado o subido, para comparar con las unidades actuales de la web.</div>
+  </section>
+
+  <section id="notificationsView" class="panel hidden">
+    <div class="top">
+      <div><h2>Notificaciones de movimientos</h2><div class="muted">Todos los avisos de salidas y entradas registrados por los trabajadores, con el detalle completo.</div></div>
+      <div class="toolbar"><button id="markSeenBtn" class="secondary">Marcar todo como leído</button></div>
+    </div>
+    <div id="notificationList"></div>
+  </section>
 
   <section id="workersView" class="panel hidden">
     <div class="top"><div><h2>Trabajadores</h2><div class="muted">Cuentas de acceso al almacén. Solo el encargado puede gestionarlas.</div></div></div>
@@ -95,8 +117,7 @@
 </main>
 
 <dialog id="summaryDialog"><h2>Resumen de tu retirada</h2><div class="muted" id="summaryPerson"></div><div id="summaryLines" style="margin-top:12px"></div><div class="actions"><button id="sendBtn">Confirmar y enviar</button><button class="secondary" id="cancelSummary">Volver a editar</button></div></dialog>
-<dialog id="notificationsDialog"><h2>Movimientos recientes</h2><p class="muted">Avisos de movimientos registrados por los trabajadores.</p><div id="notificationRows" style="margin-top:12px"></div><div class="actions"><button id="closeNotifications">Cerrar notificaciones</button></div></dialog>
-<dialog id="excelDialog"><h2>Movimientos pendientes</h2><p>¿Quieres actualizar el Excel con los movimientos registrados?</p><div class="muted" id="pendingDescription"></div><div class="actions"><button id="yesExcel">Sí, actualizar</button><button class="secondary" id="noExcel">No, dejar igual</button></div></dialog>
+<dialog id="confirmDialog"><h2 id="confirmTitle">✓ Retirada registrada</h2><div class="muted" id="confirmPerson"></div><div id="confirmLines" style="margin-top:12px"></div><div class="actions"><button id="closeConfirm">Aceptar</button></div></dialog>
 </div>
 
 <script type="module" src="js/app.js"></script>

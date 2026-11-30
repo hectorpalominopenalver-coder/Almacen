@@ -6,20 +6,20 @@ const configured = Boolean(cfg.url && cfg.anonKey && !String(cfg.url).includes("
 const sb = configured ? createClient(cfg.url, cfg.anonKey) : null;
 
 /* ================= CATÁLOGO INICIAL ================= */
-const CATS = ["Venenos", "Tablas", "Proofing", "Insecticidas", "Equipos"];
+const CATS = ["Venenos", "Insecticidas", "Productos químicos", "Trampas", "Tubos para insectocaptores", "Equipos"];
 const SEED = [
-  { id: "p1", name: "Roefin", category: "Venenos", stock: 15, unit: "kg", min: 5 },
-  { id: "ven-broditop", name: "Broditop", category: "Venenos", stock: 15, unit: "unidades", min: 0 },
-  { id: "ven-harmonix", name: "Harmonix", category: "Venenos", stock: 15, unit: "unidades", min: 0 },
-  { id: "tab-univ-p1", name: "Tabla adhesiva universal P1", category: "Tablas", stock: 15, unit: "paquetes", min: 0 },
-  { id: "tab-univ-p2", name: "Tabla adhesiva universal P2", category: "Tablas", stock: 15, unit: "paquetes", min: 0 },
-  { id: "tab-univ-p9", name: "Tabla adhesiva universal P9", category: "Tablas", stock: 15, unit: "paquetes", min: 0 },
-  { id: "ins-ecorex", name: "Ecorex Gel One", category: "Insecticidas", stock: 15, unit: "unidades", min: 0 },
-  { id: "ins-magnum", name: "Magnum Gel", category: "Insecticidas", stock: 15, unit: "unidades", min: 0 },
+  { id: "ven-broditop-gel", name: "Broditop Gel", category: "Venenos", stock: 15, unit: "unidades", min: 0 },
+  { id: "ven-bloque-parafrina", name: "Bloque Parafrina", category: "Venenos", stock: 15, unit: "unidades", min: 0 },
+  { id: "ven-roefin", name: "Roefin", category: "Venenos", stock: 15, unit: "kg", min: 5 },
+  { id: "ven-harmonix-pasta", name: "Harmonix Pasta", category: "Venenos", stock: 15, unit: "kg", min: 0 },
+  { id: "ins-ecorex-one", name: "Ecorex Gel One", category: "Insecticidas", stock: 15, unit: "unidades", min: 0 },
   { id: "ins-advion", name: "Advion Gel", category: "Insecticidas", stock: 15, unit: "unidades", min: 0 },
-  { id: "eq1", name: "Nebulos", category: "Equipos", stock: 3, unit: "equipos", min: 0 },
-  { id: "eq2", name: "Pilmic", category: "Equipos", stock: 2, unit: "equipos", min: 0 },
-  { id: "eq3", name: "Taladro", category: "Equipos", stock: 1, unit: "equipos", min: 0 }
+  { id: "ins-magnum", name: "Magnum Gel", category: "Insecticidas", stock: 15, unit: "unidades", min: 0 },
+  { id: "qui-larvigen", name: "Larvigen", category: "Productos químicos", stock: 15, unit: "unidades", min: 0 },
+  { id: "tra-trapper-max", name: "Trapper Max", category: "Trampas", stock: 15, unit: "unidades", min: 0 },
+  { id: "tra-monitoreo", name: "Trampas Monitoreo", category: "Trampas", stock: 15, unit: "unidades", min: 0 },
+  { id: "tra-mosqueros-con", name: "Mosqueros con atrayente", category: "Trampas", stock: 15, unit: "unidades", min: 0 },
+  { id: "tra-mosqueros-sin", name: "Mosqueros sin atrayente", category: "Trampas", stock: 15, unit: "unidades", min: 0 }
 ];
 
 /* ================= ESTADO ================= */
@@ -33,9 +33,6 @@ let cart = [];
 let openCat = "";
 let currentTab = "material";
 let excelStock = loadLS("almacen_excel_stock", null);
-let excelWorkbook = null;
-let excelFileName = "inventario.xlsx";
-let excelSheetName = "Inventario";
 let channel = null;
 
 /* ================= UTILIDADES ================= */
@@ -66,7 +63,13 @@ function showLogin(err) {
 async function enterApp(s) {
   session = s;
   const { data: p, error } = await sb.from("profiles").select("*").eq("id", s.user.id).single();
-  if (error || !p) { showLogin("No se ha podido cargar tu perfil. Contacta con el encargado."); return; }
+  if (error || !p) {
+    /* Sesión inválida (usuario eliminado o sin perfil): la cerramos para no bloquear el login */
+    session = null;
+    await sb.auth.signOut().catch(() => {});
+    showLogin("No se ha podido cargar tu perfil. Contacta con el encargado.");
+    return;
+  }
   profile = p;
   admin = profile.role === "encargado";
 
@@ -170,10 +173,11 @@ function render() {
 
   $("statUnits").parentElement.classList.toggle("hidden", !admin);
   $("statPending").parentElement.classList.toggle("hidden", !admin);
-  $("excelBtn").classList.toggle("hidden", !admin);
+  $("notificationsTab").classList.toggle("hidden", !admin);
   $("inventoryTab").classList.toggle("hidden", !admin);
   $("workersTab").classList.toggle("hidden", !admin);
   $("typeRow").classList.toggle("hidden", !admin);
+  if (admin) renderNotifications();
   $("subtitle").textContent = admin
     ? "Panel del encargado: registra movimientos, consulta el historial y controla el Excel."
     : "Selecciona material y prepara tu retirada. Solo se muestran las existencias de equipos.";
@@ -235,7 +239,8 @@ function updateUnit() {
 function showTab(t) {
   currentTab = t;
   document.querySelectorAll(".tab").forEach(b => b.classList.toggle("active", b.dataset.tab === t));
-  ["material", "history", "inventory", "workers"].forEach(x => $(x + "View").classList.toggle("hidden", x !== t));
+  ["material", "history", "inventory", "workers", "notifications"].forEach(x => $(x + "View").classList.toggle("hidden", x !== t));
+  if (t === "notifications") markNotificationsSeen();
 }
 
 /* ================= MOVIMIENTOS ================= */
@@ -267,6 +272,8 @@ $("cancelSummary").onclick = () => $("summaryDialog").close();
 $("sendBtn").onclick = async () => {
   $("sendBtn").disabled = true;
   try {
+    const sentPerson = cart[0].person;
+    const sentLines = cart.map(x => `<div class="summaryline"><span>${esc(x.name)} <small>(${x.type === "salida" ? "Salida" : "Entrada"})</small></span><strong>${fmt(x.quantity)} ${esc(x.unit)}</strong></div>`).join("");
     for (const x of cart) {
       const { data, error } = await sb.rpc("register_movement", {
         p_product_id: x.id,
@@ -285,46 +292,84 @@ $("sendBtn").onclick = async () => {
     $("addForm").reset();
     if (profile) $("person").value = profile.full_name || "";
     render();
-    alert("Movimiento enviado y guardado en el historial del almacén.");
+    /* Popup de confirmación con el resumen de la retirada (sin avisos del navegador) */
+    $("confirmPerson").textContent = "Persona: " + sentPerson + " · Movimiento guardado en el historial del almacén.";
+    $("confirmLines").innerHTML = sentLines;
+    $("confirmDialog").showModal();
   } catch (e) {
     alert("No se pudo enviar: " + e.message);
   } finally {
     $("sendBtn").disabled = false;
   }
 };
+$("closeConfirm").onclick = () => $("confirmDialog").close();
 
-/* ================= NOTIFICACIONES ================= */
-$("bellBtn").onclick = () => {
-  if (!admin) return;
-  const recent = movements.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at)).slice(0, 40);
-  $("notificationRows").innerHTML = recent.length
-    ? recent.map(m => `<div class="notification-item"><strong>${esc(m.person)} · ${m.type === "salida" ? "Retirada" : "Entrada"}</strong><div>${esc(m.product_name)} — ${fmt(m.quantity)} ${esc(m.unit)}</div><small>${new Date(m.created_at).toLocaleString("es-ES")}</small></div>`).join("")
+/* ================= NOTIFICACIONES (página completa con scroll) ================= */
+function renderNotifications() {
+  const sorted = movements.slice().sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
+  $("notificationList").innerHTML = sorted.length
+    ? sorted.map(m => {
+        const p = products.find(x => x.id === m.product_id);
+        const d = new Date(m.created_at);
+        return `<div class="notification-item ${m.admin_seen ? "" : "unread"}">
+          <div class="notif-head">
+            <strong>${m.type === "salida" ? "⬇ Salida" : "⬆ Entrada"} · ${esc(m.person)}</strong>
+            <span>
+              <span class="pill ${m.type === "salida" ? "red" : "green"}">${m.type === "salida" ? "Salida" : "Entrada"}</span>
+              <span class="pill ${m.synced_excel ? "green" : ""}">${m.synced_excel ? "Actualizado en Excel" : "Pendiente de Excel"}</span>
+              ${m.admin_seen ? "" : '<span class="pill blue">Nuevo</span>'}
+            </span>
+          </div>
+          <div class="notif-grid">
+            <div><small>Fecha y hora</small>${d.toLocaleDateString("es-ES")} · ${d.toLocaleTimeString("es-ES", { hour: "2-digit", minute: "2-digit" })}</div>
+            <div><small>Producto</small>${esc(m.product_name)}</div>
+            <div><small>Categoría</small>${esc(p ? p.category : "—")}</div>
+            <div><small>Cantidad</small>${fmt(m.quantity)} ${esc(m.unit)}</div>
+            <div><small>Tipo de movimiento</small>${m.type === "salida" ? "Salida de almacén" : "Entrada de almacén"}</div>
+            <div><small>Registrado por</small>${esc(m.person)}</div>
+          </div>
+          ${m.note ? `<div class="notif-note"><strong>Nota:</strong> ${esc(m.note)}</div>` : ""}
+        </div>`;
+      }).join("")
     : '<div class="empty">Todavía no hay movimientos registrados.</div>';
-  $("notificationsDialog").showModal();
-};
-$("closeNotifications").onclick = async () => {
-  $("notificationsDialog").close();
+}
+
+async function markNotificationsSeen() {
+  if (!admin || unread() === 0) return;
   movements.forEach(m => { m.admin_seen = true; });
   render();
   await sb.from("movements").update({ admin_seen: true }).eq("admin_seen", false);
-};
+}
+$("markSeenBtn").onclick = markNotificationsSeen;
+$("bellBtn").onclick = () => { if (admin) showTab("notifications"); };
 
 /* ================= EXCEL ================= */
-function openExcel() {
-  if (!excelWorkbook) { showTab("inventory"); return alert("Adjunta primero tu archivo Excel de Windows (.xlsx) en Existencias / Excel."); }
-  const ps = pending();
-  if (ps.length) {
-    $("pendingDescription").textContent = `${ps.length} movimientos pendientes. Adjunta tu libro Excel de Windows (.xlsx) si todavía no lo has hecho. Si eliges Sí, se actualizará y podrás descargar el libro. Si eliges No, el Excel permanecerá igual y los movimientos seguirán pendientes.`;
-    $("excelDialog").showModal();
-  } else downloadExcel();
-}
-$("excelBtn").onclick = openExcel;
-$("noExcel").onclick = () => $("excelDialog").close();
-$("yesExcel").onclick = async () => {
-  if (!excelWorkbook) return alert("Primero adjunta el archivo Excel de Windows (.xlsx).");
-  updateAttachedWorkbook();
-  const ids = pending().map(m => m.id);
+/* Descarga un .xlsx con las unidades actuales de la web (hojas Inventario + Movimientos).
+   Al descargar, los movimientos incluidos en el archivo pasan a "Actualizado". */
+$("downloadExcelBtn").onclick = async () => {
   try {
+    if (typeof XLSX === "undefined") throw new Error("No se ha podido cargar el lector de Excel. Comprueba que tienes conexión a Internet.");
+    const wb = XLSX.utils.book_new();
+
+    const invRows = [["Producto", "Categoría", "Existencias", "Unidad"]];
+    for (const p of products) invRows.push([p.name, p.category, Number(p.stock), p.unit]);
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(invRows), "Inventario");
+
+    const movRows = [["Fecha", "Persona", "Producto", "Categoría", "Tipo", "Cantidad", "Unidad", "Nota"]];
+    for (const m of movements) {
+      const p = products.find(x => x.id === m.product_id);
+      movRows.push([
+        new Date(m.created_at).toLocaleString("es-ES"), m.person, m.product_name,
+        p ? p.category : "", m.type === "salida" ? "Salida" : "Entrada",
+        m.quantity, m.unit, m.note || ""
+      ]);
+    }
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(movRows), "Movimientos");
+
+    const outName = `almacen_${new Date().toISOString().slice(0, 10)}.xlsx`;
+    XLSX.writeFile(wb, outName, { bookType: "xlsx" });
+
+    const ids = pending().map(m => m.id);
     if (ids.length) {
       const { error } = await sb.from("movements").update({ synced_excel: true }).in("id", ids);
       if (error) throw error;
@@ -332,51 +377,13 @@ $("yesExcel").onclick = async () => {
     }
     excelStock = Object.fromEntries(products.map(p => [p.id, Number(p.stock)]));
     saveLS("almacen_excel_stock", excelStock);
-    $("excelDialog").close();
     render();
-    downloadExcel();
   } catch (e) {
-    alert("No se pudo actualizar el estado en la nube: " + e.message);
+    alert("No se pudo descargar el inventario: " + e.message);
   }
 };
 
-function downloadExcel() {
-  if (!excelWorkbook) return alert("No hay ningún Excel adjunto. Adjunta primero tu archivo .xlsx.");
-  const outName = (excelFileName.replace(/\.(xlsx|xls)$/i, "") || "inventario") + "_actualizado.xlsx";
-  XLSX.writeFile(excelWorkbook, outName, { bookType: "xlsx" });
-}
-
 function findHeader(headers, candidates) { return headers.findIndex(h => candidates.includes(String(h ?? "").trim().toLowerCase())); }
-
-function updateAttachedWorkbook() {
-  const ws = excelWorkbook.Sheets[excelSheetName];
-  let rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
-  if (!rows.length) rows = [["Producto", "Categoría", "Existencias", "Unidad"]];
-  const headers = rows[0].map(x => String(x ?? "").trim());
-  const normalized = headers.map(x => x.toLowerCase());
-  let nameIx = findHeader(normalized, ["producto", "nombre", "material", "articulo", "artículo"]);
-  let catIx = findHeader(normalized, ["categoria", "categoría"]);
-  let stockIx = findHeader(normalized, ["existencias", "stock", "cantidad", "unidades"]);
-  let unitIx = findHeader(normalized, ["unidad", "formato"]);
-  if (nameIx < 0) { nameIx = 0; headers[0] = "Producto"; normalized[0] = "producto"; }
-  if (catIx < 0) { catIx = headers.length; headers[catIx] = "Categoría"; }
-  if (stockIx < 0) { stockIx = headers.length; headers[stockIx] = "Existencias"; }
-  if (unitIx < 0) { unitIx = headers.length; headers[unitIx] = "Unidad"; }
-  const output = [headers];
-  const existing = new Map();
-  for (const row of rows.slice(1)) { const n = String(row[nameIx] ?? "").trim().toLowerCase(); if (n) existing.set(n, row.slice()); }
-  for (const p of products) {
-    const row = existing.get(p.name.toLowerCase()) || [];
-    row[nameIx] = p.name; row[catIx] = p.category; row[stockIx] = Number(p.stock); row[unitIx] = p.unit;
-    output.push(row);
-  }
-  excelWorkbook.Sheets[excelSheetName] = XLSX.utils.aoa_to_sheet(output);
-  const movementRows = [["Fecha", "Persona", "Producto", "Tipo", "Cantidad", "Unidad", "Nota"]];
-  for (const m of movements) movementRows.push([new Date(m.created_at).toLocaleString("es-ES"), m.person, m.product_name, m.type, m.quantity, m.unit, m.note || ""]);
-  const movementSheet = XLSX.utils.aoa_to_sheet(movementRows);
-  if (excelWorkbook.SheetNames.includes("Movimientos")) excelWorkbook.Sheets["Movimientos"] = movementSheet;
-  else XLSX.utils.book_append_sheet(excelWorkbook, movementSheet, "Movimientos");
-}
 
 $("importBtn").onclick = () => $("fileInput").click();
 $("fileInput").onchange = async e => {
@@ -384,11 +391,14 @@ $("fileInput").onchange = async e => {
   if (!f) return;
   try {
     if (typeof XLSX === "undefined") throw new Error("No se ha podido cargar el lector de Excel. Comprueba que tienes conexión a Internet.");
+    if (pending().length && !confirm(`Hay ${pending().length} movimientos pendientes de exportar. Si el archivo no los incluye, subirlo sobrescribirá las existencias. ¿Quieres subirlo igualmente?`)) {
+      e.target.value = "";
+      return;
+    }
     const data = await f.arrayBuffer();
-    excelWorkbook = XLSX.read(data, { type: "array" });
-    excelFileName = f.name;
-    excelSheetName = excelWorkbook.SheetNames.includes("Inventario") ? "Inventario" : excelWorkbook.SheetNames[0];
-    const ws = excelWorkbook.Sheets[excelSheetName];
+    const wb = XLSX.read(data, { type: "array" });
+    const sheetName = wb.SheetNames.includes("Inventario") ? "Inventario" : wb.SheetNames[0];
+    const ws = wb.Sheets[sheetName];
     const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: "" });
     if (!rows.length) throw new Error("El Excel no contiene una tabla con encabezados.");
     const headers = rows[0].map(x => String(x ?? "").trim().toLowerCase());
@@ -398,10 +408,9 @@ $("fileInput").onchange = async e => {
     const catIx = findHeader(headers, ["categoria", "categoría"]);
     if (nameIx < 0 || stockIx < 0) throw new Error("No encuentro las columnas de producto/nombre y existencias/stock. Añade esos encabezados a tu Excel.");
 
-    let imported = 0;
+    let updated = 0, created = 0;
     const newProducts = [];
     const stockUpdates = [];
-    const noPending = pending().length === 0;
 
     for (const row of rows.slice(1)) {
       const name = String(row[nameIx] ?? "").trim();
@@ -417,33 +426,30 @@ $("fileInput").onchange = async e => {
         };
         products.push(product);
         newProducts.push(product);
+        created++;
       }
       const value = Number(String(row[stockIx] ?? 0).replace(",", "."));
       if (Number.isFinite(value)) {
-        if (noPending && admin) { product.stock = value; stockUpdates.push({ id: product.id, stock: value }); }
+        if (Number(product.stock) !== value) stockUpdates.push({ id: product.id, stock: value });
+        product.stock = value;
         excelStock[product.id] = value;
-        imported++;
+        updated++;
       }
     }
 
-    if (admin) {
-      if (newProducts.length) {
-        const { error } = await sb.from("products").upsert(newProducts.map(p => ({ id: p.id, name: p.name, category: p.category, stock: p.stock, unit: p.unit, min: p.min })), { onConflict: "id", ignoreDuplicates: true });
-        if (error) throw error;
-      }
-      if (noPending && stockUpdates.length) {
-        for (const s of stockUpdates) {
-          const { error } = await sb.from("products").update({ stock: s.stock }).eq("id", s.id);
-          if (error) throw error;
-        }
-      }
+    if (newProducts.length) {
+      const { error } = await sb.from("products").upsert(newProducts.map(p => ({ id: p.id, name: p.name, category: p.category, stock: p.stock, unit: p.unit, min: p.min })), { onConflict: "id", ignoreDuplicates: true });
+      if (error) throw error;
+    }
+    for (const s of stockUpdates) {
+      const { error } = await sb.from("products").update({ stock: s.stock }).eq("id", s.id);
+      if (error) throw error;
     }
 
     saveLS("almacen_excel_stock", excelStock);
     render();
-    alert(`Excel adjuntado correctamente: ${f.name}. Se ha leído la hoja «${excelSheetName}» y ${imported} existencias.`);
+    alert(`Excel subido correctamente desde «${f.name}» (hoja «${sheetName}»).\n\nProductos actualizados: ${updated}${created ? `\nProductos nuevos creados: ${created}` : ""}`);
   } catch (err) {
-    excelWorkbook = null;
     alert(err.message || "No se pudo leer el archivo Excel.");
   }
   e.target.value = "";
@@ -510,10 +516,11 @@ $("loginForm").onsubmit = async e => {
   const btn = $("loginBtn");
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span>Entrando…';
-  const { error } = await sb.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPassword").value });
+  const { data, error } = await sb.auth.signInWithPassword({ email: $("loginEmail").value.trim(), password: $("loginPassword").value });
   btn.disabled = false;
   btn.textContent = "Entrar";
-  if (error) showLogin(error.message === "Invalid login credentials" ? "Correo o contraseña incorrectos." : error.message);
+  if (error) { showLogin(error.message === "Invalid login credentials" ? "Correo o contraseña incorrectos." : error.message); return; }
+  try { await enterApp(data.session); } catch (e) { showLogin("Error al iniciar sesión: " + e.message); }
 };
 
 document.querySelectorAll(".tab").forEach(b => b.onclick = () => {

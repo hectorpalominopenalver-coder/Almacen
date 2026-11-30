@@ -169,16 +169,16 @@ alter publication supabase_realtime add table public.products;
 
 -- ---------- CATÁLOGO INICIAL ----------
 insert into public.products (id, name, category, stock, unit, min) values
-  ('p1','Roefin','Venenos',15,'kg',5),
-  ('ven-broditop','Broditop','Venenos',15,'unidades',0),
-  ('ven-harmonix','Harmonix','Venenos',15,'unidades',0),
-  ('tab-univ-p1','Tabla adhesiva universal P1','Tablas',15,'paquetes',0),
-  ('tab-univ-p2','Tabla adhesiva universal P2','Tablas',15,'paquetes',0),
-  ('tab-univ-p9','Tabla adhesiva universal P9','Tablas',15,'paquetes',0),
-  ('ins-ecorex','Ecorex Gel One','Insecticidas',15,'unidades',0),
-  ('ins-magnum','Magnum Gel','Insecticidas',15,'unidades',0),
+  ('ven-broditop-gel','Broditop Gel','Venenos',15,'unidades',0),
+  ('ven-bloque-parafrina','Bloque Parafrina','Venenos',15,'unidades',0),
+  ('ven-roefin','Roefin','Venenos',15,'kg',5),
+  ('ven-harmonix-pasta','Harmonix Pasta','Venenos',15,'kg',0),
+  ('ins-ecorex-one','Ecorex Gel One','Insecticidas',15,'unidades',0),
   ('ins-advion','Advion Gel','Insecticidas',15,'unidades',0),
-  ('eq1','Nebulos','Equipos',3,'equipos',0),
-  ('eq2','Pilmic','Equipos',2,'equipos',0),
-  ('eq3','Taladro','Equipos',1,'equipos',0)
+  ('ins-magnum','Magnum Gel','Insecticidas',15,'unidades',0),
+  ('qui-larvigen','Larvigen','Productos químicos',15,'unidades',0),
+  ('tra-trapper-max','Trapper Max','Trampas',15,'unidades',0),
+  ('tra-monitoreo','Trampas Monitoreo','Trampas',15,'unidades',0),
+  ('tra-mosqueros-con','Mosqueros con atrayente','Trampas',15,'unidades',0),
+  ('tra-mosqueros-sin','Mosqueros sin atrayente','Trampas',15,'unidades',0)
 on conflict (id) do nothing;

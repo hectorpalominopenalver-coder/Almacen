@@ -9,3 +9,6 @@ Desktop.ini
 
 # Dependencias node (si se usan en el futuro)
 node_modules/
+
+.vercel
+.env*
