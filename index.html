@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#355f43"><title>Almacén · Control de material</title>
+<link rel="stylesheet" href="styles.css">
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="js/config.js"></script>
+</head>
+<body>
+
+<!-- ===================== LOGIN ===================== -->
+<div id="authView" class="auth-wrap">
+  <div class="auth-card">
+    <div class="brand">ALMACÉN <small>CONTROL DE MATERIAL</small></div>
+    <h1>Iniciar sesión</h1>
+    <div class="muted">Accede con tu cuenta de trabajador.</div>
+    <form id="loginForm">
+      <label>Correo electrónico</label>
+      <input id="loginEmail" type="email" autocomplete="username" placeholder="nombre@empresa.com" required>
+      <label>Contraseña</label>
+      <input id="loginPassword" type="password" autocomplete="current-password" placeholder="••••••••" required>
+      <div id="loginError" class="auth-error hidden"></div>
+      <button type="submit" id="loginBtn">Entrar</button>
+    </form>
+    <div class="notice">¿No tienes cuenta? Pide al encargado que te la cree desde la pestaña <strong>Trabajadores</strong>.</div>
+    <div id="configWarning" class="notice red hidden">Falta configurar la conexión con Supabase. Edita el archivo <strong>js/config.js</strong> con la URL y la clave anónima de tu proyecto.</div>
+  </div>
+</div>
+
+<!-- ===================== APP ===================== -->
+<div id="appView" class="hidden">
+<header>
+  <div class="brand">ALMACÉN <small>CONTROL DE MATERIAL · VERSIÓN FINAL</small></div>
+  <div class="toolbar">
+    <button id="bellBtn" class="secondary bell hidden" title="Notificaciones" aria-label="Notificaciones">🔔<span id="bellCount" class="count hidden">0</span></button>
+    <span class="user-pill" id="userPill"></span>
+    <button id="logoutBtn" class="secondary">Salir</button>
+  </div>
+</header>
+<main>
+  <div id="offlineBanner" class="hidden"></div>
+  <div class="top"><div><h1>Control de almacén</h1><div class="muted" id="subtitle">Selecciona material y prepara tu retirada.</div></div>
+  <div class="toolbar"><button class="secondary hidden" id="excelBtn">Consultar / actualizar Excel</button></div></div>
+  <div class="tabs">
+    <button class="tab active" data-tab="material">Material</button>
+    <button class="tab" data-tab="history">Movimientos</button>
+    <button class="tab hidden" id="inventoryTab" data-tab="inventory">Existencias / Excel</button>
+    <button class="tab hidden" id="workersTab" data-tab="workers">Trabajadores</button>
+  </div>
+
+  <section id="materialView"><div class="layout">
+    <div class="panel"><h2>¿Qué material quieres?</h2><div class="categories" id="categories"></div></div>
+    <div class="panel"><h2>Tu retirada</h2><div class="muted">Añade todos los materiales que vas a retirar. Después podrás revisar el resumen.</div>
+    <form id="addForm"><label>Producto</label><select id="productSelect" required></select>
+    <div class="row"><div><label>Cantidad</label><input id="quantity" type="number" min="0.001" step="any" placeholder="Ej. 3" required></div><div><label>Unidad</label><input id="unit" readonly></div></div>
+    <div class="row hidden" id="typeRow"><div><label>Tipo de movimiento</label><select id="movementType"><option value="salida">Salida</option><option value="entrada">Entrada</option></select></div></div>
+    <label>Persona</label><input id="person" placeholder="Nombre del trabajador" required>
+    <label>Nota (opcional)</label><input id="note" placeholder="Referencia o comentario">
+    <button type="submit" style="margin-top:14px">Añadir al resumen</button></form>
+    <div style="margin-top:18px"><h2>Material seleccionado</h2><div id="cart"></div><button id="reviewBtn" style="width:100%;margin-top:12px" disabled>Revisar y enviar</button></div>
+    <div class="notice">Los movimientos se guardan en la nube y quedan registrados en el historial agrupado por fecha. Se sincronizan en tiempo real con el resto de dispositivos.</div>
+    </div></div></section>
+
+  <div class="stats">
+    <div class="stat"><b id="statProducts">0</b><span>Productos</span></div>
+    <div class="stat"><b id="statUnits">0</b><span>Existencias actuales*</span></div>
+    <div class="stat"><b id="statMovements">0</b><span>Movimientos</span></div>
+    <div class="stat"><b id="statPending">0</b><span>Pendientes de Excel</span></div>
+  </div>
+
+  <section id="historyView" class="panel hidden"><h2>Historial de movimientos</h2><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Persona</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Estado Excel</th></tr></thead><tbody id="historyRows"></tbody></table></div></section>
+
+  <section id="inventoryView" class="panel hidden"><div class="top"><div><h2>Existencias del almacén</h2><div class="muted">Comparación entre existencias actuales y último Excel actualizado.</div></div><div class="toolbar"><button id="importBtn" class="secondary">Adjuntar Excel (.xlsx)</button><input id="fileInput" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden"></div></div><div class="tablewrap"><table><thead><tr><th>Producto</th><th>Categoría</th><th>Actual</th><th>En último Excel</th><th>Unidad</th></tr></thead><tbody id="inventoryRows"></tbody></table></div><div class="notice">Adjunta tu libro de Microsoft Excel de Windows (.xlsx). La aplicación conservará sus hojas y actualizará la hoja de inventario al confirmar los movimientos.</div></section>
+
+  <section id="workersView" class="panel hidden">
+    <div class="top"><div><h2>Trabajadores</h2><div class="muted">Cuentas de acceso al almacén. Solo el encargado puede gestionarlas.</div></div></div>
+    <div class="layout">
+      <div class="panel" style="box-shadow:none">
+        <h2>Crear cuenta</h2>
+        <form id="workerForm">
+          <label>Nombre completo</label><input id="workerName" placeholder="Ej. Ana López" required>
+          <label>Correo electrónico</label><input id="workerEmail" type="email" placeholder="nombre@empresa.com" required>
+          <label>Contraseña</label><input id="workerPassword" type="password" minlength="6" placeholder="Mínimo 6 caracteres" required>
+          <label>Rol</label><select id="workerRole"><option value="trabajador">Trabajador</option><option value="encargado">Encargado</option></select>
+          <button type="submit" style="margin-top:14px">Crear cuenta</button>
+        </form>
+      </div>
+      <div class="tablewrap">
+        <table><thead><tr><th>Nombre</th><th>Correo</th><th>Rol</th><th>Alta</th><th></th></tr></thead><tbody id="workerRows"></tbody></table>
+      </div>
+    </div>
+    <div class="notice">Los trabajadores solo ven las existencias de la categoría <strong>Equipos</strong>; el encargado ve y gestiona todo el inventario.</div>
+  </section>
+</main>
+
+<dialog id="summaryDialog"><h2>Resumen de tu retirada</h2><div class="muted" id="summaryPerson"></div><div id="summaryLines" style="margin-top:12px"></div><div class="actions"><button id="sendBtn">Confirmar y enviar</button><button class="secondary" id="cancelSummary">Volver a editar</button></div></dialog>
+<dialog id="notificationsDialog"><h2>Movimientos recientes</h2><p class="muted">Avisos de movimientos registrados por los trabajadores.</p><div id="notificationRows" style="margin-top:12px"></div><div class="actions"><button id="closeNotifications">Cerrar notificaciones</button></div></dialog>
+<dialog id="excelDialog"><h2>Movimientos pendientes</h2><p>¿Quieres actualizar el Excel con los movimientos registrados?</p><div class="muted" id="pendingDescription"></div><div class="actions"><button id="yesExcel">Sí, actualizar</button><button class="secondary" id="noExcel">No, dejar igual</button></div></dialog>
+</div>
+
+<script type="module" src="js/app.js"></script>
+</body>
+</html>

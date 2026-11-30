@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#355f43"><title>Almacén · Beta 1.0</title>
+<style>
+
+:root{--bg:#edf2eb;--panel:#fffefa;--ink:#263c30;--muted:#718176;--line:#e2e9df;--green:#426f52;--green-dark:#294d38;--green2:#e8f0e5;--red:#b65d55;--amber:#a87937;--blue:#587f8b;--shadow:0 10px 30px #263c3010}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 10% 0%,#f8f6ec 0,transparent 38%),var(--bg);color:var(--ink);font:15px/1.5 system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif}
+header{background:linear-gradient(115deg,#294d38,#426f52);color:#fff;padding:17px max(16px,calc((100vw - 1180px)/2));display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;box-shadow:0 5px 20px #294d3822}
+.brand{font-size:21px;font-weight:850;letter-spacing:.4px}.brand small{display:block;color:#d4e2d4;font-size:10px;letter-spacing:1.6px;font-weight:650}
+main{max-width:1180px;margin:26px auto;padding:0 16px 52px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+h1{font-size:28px;letter-spacing:-.7px;margin:0;color:#294d38}h2{font-size:18px;margin:0 0 13px;color:#304c39}.muted{color:var(--muted);font-size:13px}
+button,.btn{border:0;border-radius:13px;padding:11px 16px;font-weight:720;cursor:pointer;background:var(--green);color:white;font-size:14px;box-shadow:0 3px 8px #294d3814;transition:transform .16s,background .16s,box-shadow .16s}button:hover,.btn:hover{background:var(--green-dark);transform:translateY(-1px);box-shadow:0 5px 12px #294d3820}button.secondary{background:#f1f3eb;color:#405b47;border:1px solid #dfe7db;box-shadow:none}button.secondary:hover{background:#e5ecdf}button.danger{background:#fff0ed;color:var(--red);border:1px solid #f1d8d2;box-shadow:none}button:disabled{opacity:.45;cursor:not-allowed;transform:none}
+.toolbar,.tabs,.row{display:flex;gap:9px;align-items:center;flex-wrap:wrap}.tabs{margin:18px 0}.tab{background:#e1e9df;color:#526b57;border-radius:999px;padding:10px 18px;box-shadow:none}.tab.active{background:#355f43;color:white;box-shadow:0 4px 12px #355f4328}
+.panel,.stat{background:var(--panel);border:1px solid #e4e9df;border-radius:21px;box-shadow:var(--shadow);padding:20px}.layout{display:grid;grid-template-columns:1fr 1.1fr;gap:17px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:18px 0}.stat{position:relative;overflow:hidden;padding:17px 18px}.stat:after{content:"";position:absolute;width:58px;height:58px;border-radius:50%;right:-18px;top:-18px;background:#e8f0e5}.stat b{font-size:26px;display:block;color:#355f43;position:relative;z-index:1}.stat span{font-size:12px;color:var(--muted)}
+.categories{display:flex;flex-direction:column;gap:10px}.category-menu{border:1px solid var(--line);border-radius:16px;background:#fffefa;overflow:hidden;transition:border-color .15s,box-shadow .15s}.category-toggle{width:100%;display:flex;justify-content:space-between;text-align:left;background:#fffefa;color:var(--ink);padding:16px;border-radius:0;box-shadow:none}.category-menu.open{border-color:#9bb69b;box-shadow:0 5px 15px #426f520d}.category-menu.open .category-toggle{background:#eaf2e7;color:#315b3d}.category-items{padding:0 12px 12px;display:grid;gap:8px}.product{padding:12px 13px;border:1px solid #e8ece4;border-radius:13px;display:flex;align-items:center;justify-content:space-between;gap:10px;background:#fff}.product small{display:block;color:var(--muted)}.stock{font-weight:800;white-space:nowrap}.low{color:var(--red)}
+input,select{width:100%;border:1px solid #dce5d9;border-radius:12px;padding:11px 12px;font:inherit;background:#fffefa;color:var(--ink);outline:none}input:focus,select:focus{border-color:#83a78a;box-shadow:0 0 0 3px #dcebdd}label{display:block;font-size:12px;font-weight:750;color:#5e7162;margin:11px 0 6px}.row>*{flex:1;min-width:0}
+table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}th,td{text-align:left;padding:11px 9px;border-bottom:1px solid var(--line);vertical-align:top}th{color:var(--muted);font-size:10px;text-transform:uppercase;letter-spacing:.7px;background:#f5f7f1}.tablewrap{overflow:auto;border-radius:13px}.pill{display:inline-block;padding:4px 9px;border-radius:99px;background:#edf2e9;color:#526e55;font-size:11px;font-weight:750}
+.empty{padding:24px;text-align:center;color:var(--muted);border:1px dashed #d6e0d4;border-radius:15px;background:#fafbf7}.hidden{display:none!important}.bell{position:relative;font-size:18px;padding:9px 12px}.count{position:absolute;top:-5px;right:-5px;background:#c44747;color:#fff;border-radius:20px;font-size:11px;padding:2px 6px}
+.notification-item{padding:12px 13px;border:1px solid var(--line);border-radius:13px;margin:8px 0;background:#fff}.notification-item strong{display:block;color:var(--ink)}.notification-item small{color:var(--muted)}
+.notice{padding:13px 15px;border-radius:14px;background:#f6f0df;color:#806333;font-size:12px;margin-top:14px;border:1px solid #eee4c9}
+dialog{border:1px solid #e2e9df;border-radius:22px;padding:23px;width:min(520px,calc(100% - 24px));box-shadow:0 22px 75px #1c302044;background:#fffefa}dialog::backdrop{background:#1c302088;backdrop-filter:blur(3px)}dialog h2{margin-bottom:5px}.summaryline{display:flex;justify-content:space-between;gap:12px;padding:11px 0;border-bottom:1px solid var(--line)}.summaryline:last-child{border:0}.actions{display:flex;gap:9px;flex-wrap:wrap;margin-top:17px}.actions>*{flex:1}
+.day-group{border:1px solid #e3eade;border-radius:16px;margin:12px 0;overflow:hidden;background:#fffefa}.day-heading{padding:13px 16px;background:#eaf1e7;color:#355b40;font-weight:800;letter-spacing:.1px}.day-group table{margin:0}.day-group th{background:#f7f8f3}
+@media(max-width:760px){.layout{grid-template-columns:1fr}.stats{grid-template-columns:repeat(2,1fr)}}@media(max-width:420px){main{margin-top:16px}.panel{padding:15px;border-radius:17px}.stat b{font-size:22px}h1{font-size:24px}}
+</style><script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+</head>
+<body>
+<header><div class="brand">ALMACÉN <small>CONTROL DE MATERIAL · BETA 1.0</small></div>
+<div class="toolbar"><button id="bellBtn" class="secondary bell hidden" title="Notificaciones" aria-label="Notificaciones">🔔<span id="bellCount" class="count hidden">0</span></button><button id="roleBtn" class="secondary">Vista: Trabajador</button></div></header>
+<main>
+<div class="top"><div><h1>Control de almacén</h1><div class="muted" id="subtitle">Selecciona material y prepara tu retirada.</div></div>
+<div class="toolbar"><button class="secondary hidden" id="excelBtn">Consultar / actualizar Excel</button></div></div>
+<div class="tabs"><button class="tab active" data-tab="material">Material</button><button class="tab" data-tab="history">Movimientos</button><button class="tab hidden" id="inventoryTab" data-tab="inventory">Existencias / Excel</button></div>
+<section id="materialView"><div class="layout">
+<div class="panel"><h2>¿Qué material quieres?</h2><div class="categories" id="categories"></div></div>
+<div class="panel"><h2>Tu retirada</h2><div class="muted">Añade todos los materiales que vas a retirar. Después podrás revisar el resumen.</div>
+<form id="addForm"><label>Producto</label><select id="productSelect" required></select>
+<div class="row"><div><label>Cantidad</label><input id="quantity" type="number" min="0.001" step="any" placeholder="Ej. 3" required></div><div><label>Unidad</label><input id="unit" readonly></div></div>
+<div class="row hidden" id="typeRow"><div><label>Tipo de movimiento</label><select id="movementType"><option value="salida">Salida</option><option value="entrada">Entrada</option></select></div></div>
+<label>Persona</label><input id="person" placeholder="Nombre del trabajador" required>
+<label>Nota (opcional)</label><input id="note" placeholder="Referencia o comentario">
+<button type="submit" style="margin-top:14px">Añadir al resumen</button></form>
+<div style="margin-top:18px"><h2>Material seleccionado</h2><div id="cart"></div><button id="reviewBtn" style="width:100%;margin-top:12px" disabled>Revisar y enviar</button></div>
+<div class="notice">Los movimientos quedan registrados en el historial y se agrupan automáticamente por fecha. Para compartirlos entre móviles y el ordenador hará falta conectar una base de datos común.</div>
+</div></div></section>
+<div class="stats"><div class="stat"><b id="statProducts">0</b><span>Productos</span></div><div class="stat"><b id="statUnits">0</b><span>Existencias actuales*</span></div><div class="stat"><b id="statMovements">0</b><span>Movimientos</span></div><div class="stat"><b id="statPending">0</b><span>Pendientes de Excel</span></div></div>
+<section id="historyView" class="panel hidden"><h2>Historial de movimientos</h2><div class="tablewrap"><table><thead><tr><th>Fecha</th><th>Persona</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Estado Excel</th></tr></thead><tbody id="historyRows"></tbody></table></div></section>
+<section id="inventoryView" class="panel hidden"><div class="top"><div><h2>Existencias del almacén</h2><div class="muted">Comparación entre existencias actuales y último Excel actualizado.</div></div><div class="toolbar"><button id="importBtn" class="secondary">Adjuntar Excel (.xlsx)</button><input id="fileInput" type="file" accept=".xlsx,.xls,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" class="hidden"></div></div><div class="tablewrap"><table><thead><tr><th>Producto</th><th>Categoría</th><th>Actual</th><th>En último Excel</th><th>Unidad</th></tr></thead><tbody id="inventoryRows"></tbody></table></div><div class="notice">Adjunta tu libro de Microsoft Excel de Windows (.xlsx). La aplicación conservará sus hojas y actualizará la hoja de inventario al confirmar los movimientos.</div></section>
+</main>
+<dialog id="summaryDialog"><h2>Resumen de tu retirada</h2><div class="muted" id="summaryPerson"></div><div id="summaryLines" style="margin-top:12px"></div><div class="actions"><button id="sendBtn">Confirmar y enviar</button><button class="secondary" id="cancelSummary">Volver a editar</button></div></dialog>
+<dialog id="notificationsDialog"><h2>Movimientos recientes</h2><p class="muted">Avisos de movimientos registrados por los trabajadores.</p><div id="notificationRows" style="margin-top:12px"></div><div class="actions"><button id="closeNotifications">Cerrar notificaciones</button></div></dialog>
+<dialog id="excelDialog"><h2>Movimientos pendientes</h2><p>Han habido movimientos. ¿Quieres actualizar el Excel?</p><div class="muted" id="pendingDescription"></div><div class="actions"><button id="yesExcel">Sí, actualizar</button><button class="secondary" id="noExcel">No, dejar igual</button></div></dialog>
+
+<script>
+const CATS=["Venenos","Tablas","Proofing","Insecticidas","Equipos"];
+const seed=[
+{id:"p1",name:"Roefin",category:"Venenos",stock:15,unit:"kg",min:5},
+{id:"ven-broditop",name:"Broditop",category:"Venenos",stock:15,unit:"unidades",min:0},
+{id:"ven-harmonix",name:"Harmonix",category:"Venenos",stock:15,unit:"unidades",min:0},
+{id:"tab-univ-p1",name:"Tabla adhesiva universal P1",category:"Tablas",stock:15,unit:"paquetes",min:0},
+{id:"tab-univ-p2",name:"Tabla adhesiva universal P2",category:"Tablas",stock:15,unit:"paquetes",min:0},
+{id:"tab-univ-p9",name:"Tabla adhesiva universal P9",category:"Tablas",stock:15,unit:"paquetes",min:0},
+{id:"ins-ecorex",name:"Ecorex Gel One",category:"Insecticidas",stock:15,unit:"unidades",min:0},
+{id:"ins-magnum",name:"Magnum Gel",category:"Insecticidas",stock:15,unit:"unidades",min:0},
+{id:"ins-advion",name:"Advion Gel",category:"Insecticidas",stock:15,unit:"unidades",min:0},
+{id:"eq1",name:"Nebulos",category:"Equipos",stock:3,unit:"equipos",min:0},
+{id:"eq2",name:"Pilmic",category:"Equipos",stock:2,unit:"equipos",min:0},
+{id:"eq3",name:"Taladro",category:"Equipos",stock:1,unit:"equipos",min:0}
+];
+const load=(k,f)=>{try{return JSON.parse(localStorage.getItem(k))??f}catch{return f}};
+let products=load("almacen_products",seed.map(x=>({...x})));
+let movements=load("almacen_movements",[]);
+let excelStock=load("almacen_excel_stock",null);
+let excelWorkbook=null, excelFileName="inventario.xlsx", excelSheetName="Inventario", excelHeaders=null;
+let admin=false,openCat="",cart=[];
+const $=id=>document.getElementById(id),fmt=n=>Number(n).toLocaleString("es-ES",{maximumFractionDigits:3});
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+for(const item of seed){let p=products.find(x=>x.id===item.id||x.name.toLowerCase()===item.name.toLowerCase());if(!p)products.push({...item});else{p.category=item.category;p.unit=item.unit;if(item.category!=="Equipos"&&!localStorage.getItem("almacen_v05_seeded"))p.stock=15;}}
+if(!excelStock)excelStock=Object.fromEntries(products.map(p=>[p.id,Number(p.stock)]));
+localStorage.setItem("almacen_v05_seeded","1");
+function persist(){localStorage.setItem("almacen_products",JSON.stringify(products));localStorage.setItem("almacen_movements",JSON.stringify(movements));localStorage.setItem("almacen_excel_stock",JSON.stringify(excelStock));}
+function pending(){return movements.filter(m=>!m.synced)}
+function render(){
+persist();$("statProducts").textContent=products.length;$("statUnits").textContent=fmt(products.reduce((a,p)=>a+Number(p.stock),0));$("statMovements").textContent=movements.length;$("statPending").textContent=pending().length;
+const unread=movements.filter(m=>m.adminSeen===false).length;
+$("bellBtn").classList.toggle("hidden",!admin);
+$("bellCount").textContent=unread;
+$("bellCount").classList.toggle("hidden",unread===0);
+$("statUnits").parentElement.classList.toggle("hidden",!admin);$("statPending").parentElement.classList.toggle("hidden",!admin);
+$("excelBtn").classList.toggle("hidden",!admin);$("inventoryTab").classList.toggle("hidden",!admin);$("typeRow").classList.toggle("hidden",!admin);
+$("subtitle").textContent=admin?"Panel del encargado: registra movimientos, consulta el historial y controla el Excel.":"Selecciona material y prepara tu retirada. Solo se muestran las existencias de equipos.";
+$("categories").innerHTML=CATS.map(c=>{let arr=products.filter(p=>p.category===c),opened=openCat===c;return `<div class="category-menu ${opened?'open':''}"><button class="category-toggle" data-cat="${esc(c)}"><strong>${esc(c)}</strong><span>${arr.length} productos　${opened?'▴':'▾'}</span></button>${opened?`<div class="category-items">${arr.map(p=>`<div class="product"><div><strong>${esc(p.name)}</strong><small>${admin||c==="Equipos"?`${fmt(p.stock)} ${esc(p.unit)} disponibles`:"Seleccionar material"}</small></div><button class="secondary" data-select="${p.id}">Elegir</button></div>`).join("")}</div>`:""}</div>`}).join("");
+document.querySelectorAll("[data-cat]").forEach(b=>b.onclick=()=>{openCat=openCat===b.dataset.cat?"":b.dataset.cat;render()});
+document.querySelectorAll("[data-select]").forEach(b=>b.onclick=()=>{$("productSelect").value=b.dataset.select;updateUnit();$("quantity").focus()});
+$("productSelect").innerHTML='<option value="">Selecciona un producto</option>'+products.map(p=>`<option value="${p.id}">${esc(p.name)} (${esc(p.category)})${admin||p.category==="Equipos"?` · ${fmt(p.stock)} ${esc(p.unit)}`:""}</option>`).join("");
+$("cart").innerHTML=cart.length?cart.map((x,i)=>`<div class="summaryline"><span>${esc(x.name)}</span><strong>${fmt(x.quantity)} ${esc(x.unit)}</strong><button class="danger" data-remove="${i}">Quitar</button></div>`).join(""):'<div class="empty">Todavía no has añadido material.</div>';
+document.querySelectorAll("[data-remove]").forEach(b=>b.onclick=()=>{cart.splice(Number(b.dataset.remove),1);render()});
+$("reviewBtn").disabled=!cart.length;
+const dayGroups=new Map();for(const m of movements){const d=new Date(m.date),key=[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");if(!dayGroups.has(key))dayGroups.set(key,[]);dayGroups.get(key).push(m)}
+$("historyRows").innerHTML=dayGroups.size?[...dayGroups.entries()].sort((a,b)=>b[0].localeCompare(a[0])).map(([key,items])=>{const [y,mo,da]=key.split("-").map(Number),label=new Date(y,mo-1,da).toLocaleDateString("es-ES",{day:"2-digit",month:"2-digit",year:"numeric"});return `<tr><td colspan="6" style="padding:0;border:0"><div class="day-group"><div class="day-heading">Movimientos del ${label}</div><table><thead><tr><th>Hora</th><th>Persona</th><th>Producto</th><th>Tipo</th><th>Cantidad</th><th>Estado Excel</th></tr></thead><tbody>${items.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).map(m=>`<tr><td>${new Date(m.date).toLocaleTimeString("es-ES",{hour:"2-digit",minute:"2-digit"})}</td><td>${esc(m.person)}</td><td>${esc(m.product)}</td><td>${m.type==="salida"?"Salida":"Entrada"}</td><td>${fmt(m.quantity)} ${esc(m.unit)}</td><td><span class="pill">${m.synced?"Actualizado":"Pendiente"}</span></td></tr>`).join("")}</tbody></table></div></td></tr>`}).join(""):'<tr><td colspan="6">Todavía no hay movimientos.</td></tr>';
+$("inventoryRows").innerHTML=products.map(p=>`<tr><td>${esc(p.name)}</td><td>${esc(p.category)}</td><td><strong>${fmt(p.stock)}</strong></td><td>${fmt(excelStock[p.id]??p.stock)}</td><td>${esc(p.unit)}</td></tr>`).join("");
+}
+function updateUnit(){let p=products.find(x=>x.id===$("productSelect").value);$("unit").value=p?.unit||""}
+$("productSelect").onchange=updateUnit;
+$("addForm").onsubmit=e=>{e.preventDefault();let p=products.find(x=>x.id===$("productSelect").value),qty=Number($("quantity").value),type=admin?$("movementType").value:"salida",person=$("person").value.trim();if(!p||!Number.isFinite(qty)||qty<=0||!person)return alert("Comprueba el producto, la cantidad y el nombre.");let inCart=cart.filter(x=>x.id===p.id&&x.type===type).reduce((a,x)=>a+x.quantity,0);if(type==="salida"&&qty+inCart>p.stock)return alert("No hay existencias suficientes para esa cantidad.");cart.push({id:p.id,name:p.name,quantity:qty,unit:p.unit,type,person,note:$("note").value.trim()});$("quantity").value="";$("note").value="";render()};
+$("reviewBtn").onclick=()=>{if(!cart.length)return;let person=cart[0].person;if(cart.some(x=>x.person!==person))return alert("Usa el mismo nombre para todos los materiales de un mismo envío.");$("summaryPerson").textContent="Persona: "+person;$("summaryLines").innerHTML=cart.map(x=>`<div class="summaryline"><span>${esc(x.name)} <small>(${x.type==="salida"?"Salida":"Entrada"})</small></span><strong>${fmt(x.quantity)} ${esc(x.unit)}</strong></div>`).join("");$("summaryDialog").showModal()};
+$("cancelSummary").onclick=()=>$("summaryDialog").close();
+$("sendBtn").onclick=()=>{for(const x of cart){let p=products.find(p=>p.id===x.id);if(x.type==="salida"&&x.quantity>p.stock)return alert("Las existencias han cambiado. Revisa el resumen.");}
+for(const x of cart){let p=products.find(p=>p.id===x.id);p.stock=Number((p.stock+(x.type==="entrada"?x.quantity:-x.quantity)).toFixed(4));movements.push({id:crypto.randomUUID?.()||String(Date.now()+Math.random()),date:new Date().toISOString(),person:x.person,product:x.name,productId:x.id,type:x.type,quantity:x.quantity,unit:x.unit,note:x.note,synced:false,adminSeen:admin});}
+cart=[];$("summaryDialog").close();$("addForm").reset();updateUnit();render();alert("Movimiento enviado y guardado en el historial del almacén.")};
+function renderNotifications(){
+ const recent=movements.slice().sort((a,b)=>new Date(b.date)-new Date(a.date)).slice(0,40);
+ $("notificationRows").innerHTML=recent.length?recent.map(m=>`<div class="notification-item"><strong>${esc(m.person)} · ${m.type==="salida"?"Retirada":"Entrada"}</strong><div>${esc(m.product)} — ${fmt(m.quantity)} ${esc(m.unit)}</div><small>${new Date(m.date).toLocaleString("es-ES")}</small></div>`).join(""):'<div class="empty">Todavía no hay movimientos registrados.</div>';
+}
+$("bellBtn").onclick=()=>{if(!admin)return;renderNotifications();$("notificationsDialog").showModal()};
+$("closeNotifications").onclick=()=>{$("notificationsDialog").close();for(const m of movements)m.adminSeen=true;persist();render()};
+function setRole(){admin=!admin;$("roleBtn").textContent="Vista: "+(admin?"Encargado":"Trabajador");cart=[];showTab("material");render()}
+$("roleBtn").onclick=setRole;
+function showTab(t){document.querySelectorAll(".tab").forEach(b=>b.classList.toggle("active",b.dataset.tab===t));["material","history","inventory"].forEach(x=>$(x+"View").classList.toggle("hidden",x!==t));}
+document.querySelectorAll(".tab").forEach(b=>b.onclick=()=>{if(b.dataset.tab==="inventory"&&!admin)return;showTab(b.dataset.tab)});
+function openExcel(){if(!excelWorkbook){showTab("inventory");return alert("Adjunta primero tu archivo Excel de Windows (.xlsx) en Existencias / Excel.");}let ps=pending();if(ps.length){$("pendingDescription").textContent=ps.length+" movimientos pendientes. Adjunta tu libro Excel de Windows (.xlsx) si todavía no lo has hecho. Si eliges Sí, se actualizará y podrás descargar el libro. Si eliges No, el Excel permanecerá igual y los movimientos seguirán pendientes.";$("excelDialog").showModal()}else downloadExcel()}
+$("excelBtn").onclick=openExcel;
+$("yesExcel").onclick=()=>{if(!excelWorkbook)return alert("Primero adjunta el archivo Excel de Windows (.xlsx).");updateAttachedWorkbook();for(const m of movements)if(!m.synced)m.synced=true;excelStock=Object.fromEntries(products.map(p=>[p.id,Number(p.stock)]));$("excelDialog").close();render();downloadExcel()};
+$("noExcel").onclick=()=>$("excelDialog").close();
+function downloadExcel(){
+ if(!excelWorkbook)return alert("No hay ningún Excel adjunto. Adjunta primero tu archivo .xlsx.");
+ const outName=(excelFileName.replace(/\.(xlsx|xls)$/i,"")||"inventario")+"_actualizado.xlsx";
+ XLSX.writeFile(excelWorkbook,outName,{bookType:"xlsx"});
+}
+function findHeader(headers, candidates){return headers.findIndex(h=>candidates.includes(String(h??"").trim().toLowerCase()));}
+function updateAttachedWorkbook(){
+ let ws=excelWorkbook.Sheets[excelSheetName];
+ let rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
+ if(!rows.length)rows=[["Producto","Categoría","Existencias","Unidad"]];
+ let headers=rows[0].map(x=>String(x??"").trim());
+ let normalized=headers.map(x=>x.toLowerCase());
+ let nameIx=findHeader(normalized,["producto","nombre","material","articulo","artículo"]);
+ let catIx=findHeader(normalized,["categoria","categoría"]);
+ let stockIx=findHeader(normalized,["existencias","stock","cantidad","unidades"]);
+ let unitIx=findHeader(normalized,["unidad","formato"]);
+ if(nameIx<0){nameIx=0;headers[0]="Producto";normalized[0]="producto";}
+ if(catIx<0){catIx=headers.length;headers[catIx]="Categoría";}
+ if(stockIx<0){stockIx=headers.length;headers[stockIx]="Existencias";}
+ if(unitIx<0){unitIx=headers.length;headers[unitIx]="Unidad";}
+ const output=[headers];
+ const existing=new Map();
+ for(const row of rows.slice(1)){const n=String(row[nameIx]??"").trim().toLowerCase();if(n)existing.set(n,row.slice());}
+ for(const p of products){
+   let row=existing.get(p.name.toLowerCase())||[];
+   row[nameIx]=p.name;row[catIx]=p.category;row[stockIx]=Number(p.stock);row[unitIx]=p.unit;
+   output.push(row);
+ }
+ const newWs=XLSX.utils.aoa_to_sheet(output);
+ excelWorkbook.Sheets[excelSheetName]=newWs;
+ const movementRows=[["Fecha","Persona","Producto","Tipo","Cantidad","Unidad","Nota"]];
+ for(const m of movements)movementRows.push([new Date(m.date).toLocaleString("es-ES"),m.person,m.product,m.type,m.quantity,m.unit,m.note||""]);
+ const movementSheet=XLSX.utils.aoa_to_sheet(movementRows);
+ if(excelWorkbook.SheetNames.includes("Movimientos"))excelWorkbook.Sheets["Movimientos"]=movementSheet;
+ else {XLSX.utils.book_append_sheet(excelWorkbook,movementSheet,"Movimientos");}
+}
+$("importBtn").onclick=()=>$("fileInput").click();
+$("fileInput").onchange=async e=>{
+ const f=e.target.files[0];if(!f)return;
+ try{
+   if(typeof XLSX==="undefined")throw new Error("No se ha podido cargar el lector de Excel. Comprueba que tienes conexión a Internet y vuelve a intentarlo.");
+   const data=await f.arrayBuffer();
+   excelWorkbook=XLSX.read(data,{type:"array"});
+   excelFileName=f.name;
+   excelSheetName=excelWorkbook.SheetNames.includes("Inventario")?"Inventario":excelWorkbook.SheetNames[0];
+   const ws=excelWorkbook.Sheets[excelSheetName];
+   const rows=XLSX.utils.sheet_to_json(ws,{header:1,defval:""});
+   if(!rows.length)throw new Error("El Excel no contiene una tabla con encabezados.");
+   const headers=rows[0].map(x=>String(x??"").trim().toLowerCase());
+   const nameIx=findHeader(headers,["producto","nombre","material","articulo","artículo"]);
+   const stockIx=findHeader(headers,["existencias","stock","cantidad","unidades"]);
+   const unitIx=findHeader(headers,["unidad","formato"]);
+   const catIx=findHeader(headers,["categoria","categoría"]);
+   if(nameIx<0||stockIx<0)throw new Error("No encuentro las columnas de producto/nombre y existencias/stock. Añade esos encabezados a tu Excel.");
+   let imported=0;
+   for(const row of rows.slice(1)){
+     const name=String(row[nameIx]??"").trim();if(!name)continue;
+     let product=products.find(x=>x.name.toLowerCase()===name.toLowerCase());
+     if(!product){
+       const category=catIx>=0&&CATS.includes(String(row[catIx]))?String(row[catIx]):"Venenos";
+       product={id:crypto.randomUUID?.()||String(Date.now()+Math.random()),name,category,stock:0,unit:unitIx>=0&&row[unitIx]?String(row[unitIx]):"unidades",min:0};
+       products.push(product);
+     }
+     const value=Number(String(row[stockIx]??0).replace(",","."));
+     if(Number.isFinite(value)) {
+       if(pending().length===0)product.stock=value;
+       excelStock[product.id]=value;imported++;
+     }
+   }
+   render();
+   alert("Excel adjuntado correctamente: "+f.name+". Se ha leído la hoja «"+excelSheetName+"» y "+imported+" existencias.");
+ }catch(err){excelWorkbook=null;alert(err.message||"No se pudo leer el archivo Excel.");}
+ e.target.value="";
+};
+render();
+</script></body></html>
